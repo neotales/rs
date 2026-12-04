@@ -1,0 +1,15 @@
+# Ignore all child repo subfolders by default unless explicitly allowlisted below.
+/*/
+!/tools/
+
+# Never commit plaintext tokens or local secrets.
+cargo_token
+*.token
+.env
+.env.*
+
+# Editor / OS / Python cache files.
+.DS_Store
+*.swp
+__pycache__/
+*.pyc
