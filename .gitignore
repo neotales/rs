@@ -1,0 +1,16 @@
+# Ignore untracked child repo checkouts by default; submodules and explicit paths are tracked normally.
+/*/
+!.gitmodules
+!/docs/
+
+# Never commit plaintext tokens or local secrets.
+cargo_token
+*.token
+.env
+.env.*
+
+# Editor / OS / Python cache files.
+.DS_Store
+*.swp
+__pycache__/
+*.pyc
