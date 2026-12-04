@@ -4,12 +4,14 @@ Workspace root, shared standards, release scripts, and cross-repository tracking
 
 ## Repository layout
 
-Subfolders inside this directory are separate git clones and are ignored by default in [`.gitignore`](.gitignore). Only shared root files and [`tools/`](tools/audit-deps.py) are tracked here.
+Subfolders inside this directory are separate git clones and are ignored by default in [`.gitignore`](.gitignore). Only shared root files, [`docs/`](docs/vael-layering.md), and [`tools/`](tools/audit-deps.py) are tracked here.
 
 ## Documentation and standards
 
 - [Repository conventions and layout rules](AGENTS.md)
 - [Crate README style guide](README.STYLE.md)
+- [Vael multi-layer crate architecture (`docs/vael-layering.md`)](docs/vael-layering.md)
+- [Planned `rs-vael-auth` repository (`docs/rs-vael-auth.md`)](docs/rs-vael-auth.md)
 - [Repository and crate inventory (`REPOS.md`)](REPOS.md)
 - [Shared dependencies and audit status (`DEPENDENCIES.md`)](DEPENDENCIES.md)
 

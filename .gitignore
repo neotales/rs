@@ -1,5 +1,6 @@
 # Ignore all child repo subfolders by default unless explicitly allowlisted below.
 /*/
+!/docs/
 !/tools/
 
 # Never commit plaintext tokens or local secrets.
