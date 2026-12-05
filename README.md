@@ -11,7 +11,7 @@ Subfolders inside this directory are separate git clones and are ignored by defa
 - [Repository conventions and layout rules](AGENTS.md)
 - [Crate README style guide](README.STYLE.md)
 - [Vael multi-layer crate architecture (`docs/vael-layering.md`)](docs/vael-layering.md)
-- [Planned `rs-vael-auth` repository (`docs/rs-vael-auth.md`)](docs/rs-vael-auth.md)
+- [Planned `vaelx-auth` repository (`docs/rs-vael-auth.md`)](docs/rs-vael-auth.md)
 - [Repository and crate inventory (`REPOS.md`)](REPOS.md)
 - [Shared dependencies and audit status (`DEPENDENCIES.md`)](DEPENDENCIES.md)
 

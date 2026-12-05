@@ -1,15 +1,15 @@
-# Vael Multi-Layer Crate Architecture
+# Vael Multi-Layer Crate Architecture (`neotales-*`, `vaelx-*`, `vaelx-laravel-*`, `vaelspire*`)
 
-Keep applications decoupled from any single web framework by splitting crates into three strict layers.
+Keep applications decoupled from any single web framework by splitting crates into strict downward layers.
 
-## Three layers
+## Four-layer naming & dependency model
 
 ```mermaid
 flowchart TD
-    APP["Applications<br/>Vael services, web apps, CLIs, workers"]
-    L3["Layer 3: Framework Integration Crates<br/>rs-laravel (neotales-laravel-dbapi, neotales-laravel-auth, ...)"]
-    L2["Layer 2: Mid-Level Reusable Modules (rs-vael-*)<br/>rs-vael-auth, rs-vael-cache, rs-vael-config, rs-vael-vaults"]
-    L1["Layer 1: Foundation Crates (rs-*)<br/>rs-db, rs-config, rs-dotenv, rs-env, rs-vaults, rs-age, rs-keepass, rs-x509, rs-ssh, rs-retry"]
+    APP["Layer 4: Product Applications (vaelspire*)<br/>vaelspire-app, vaelspire-cli, SvelteKit UI"]
+    L3["Layer 3: Framework Integration Modules (vaelx-laravel-*, future vaelx-axum-*)<br/>vaelx-laravel-dbapi, vaelx-laravel-config, vaelx-laravel-resilience, vaelx-laravel-auth"]
+    L2["Layer 2: Application Extensions / Modules (vaelx-*)<br/>vaelx-auth (vaelx-auth-core, vaelx-auth, vaelx-auth-store-*, vaelx-auth-oidc, vaelx-auth-verify), vaelx-alerts"]
+    L1["Layer 1: Foundation Primitives (neotales-* / rs-*)<br/>rs-db, rs-config, rs-dotenv, rs-env, rs-vaults, rs-age, rs-keepass, rs-x509, rs-ssh, rs-retry"]
 
     APP --> L3
     APP --> L2
@@ -18,34 +18,37 @@ flowchart TD
     L2 --> L1
 ```
 
-Dependencies flow downward only:
+Dependencies flow strictly downward only:
 
-### Layer 1: Foundation crates (`rs-*`)
+### Layer 1: Foundation primitives (`neotales-*` / `rs-*`)
 
-Low-level, protocol- and format-focused crates with zero opinion about application structure or HTTP frameworks. Existing repositories in this layer include `rs-db` (`neotales-dbapi*`, `neotales-migration*`), `rs-config`, `rs-dotenv`, `rs-env`, `rs-vaults`, `rs-age`, `rs-keepass`, `rs-x509`, `rs-ssh`, `rs-retry`, `rs-exec`, `rs-gotmpl`, `rs-args`, `rs-docker`, and `rs-ospm`.
+Low-level, protocol-, runtime-, and framework-agnostic primitives with zero opinion about application structure or HTTP frameworks. Existing repositories in this layer include `rs-db` (`neotales-dbapi*`, `neotales-migration*`), `rs-config`, `rs-dotenv`, `rs-env`, `rs-vaults`, `rs-age`, `rs-keepass`, `rs-x509`, `rs-ssh`, `rs-retry` (`neotales-retry`, `neotales-resilience`, `neotales-resilience-http`), `rs-exec`, `rs-gotmpl`, `rs-args`, `rs-docker`, and `rs-ospm`.
 
-### Layer 2: Mid-level application modules (`rs-vael-*`)
+### Layer 2: Application extensions & shared modules (`vaelx-*`)
 
-Reusable, framework-independent components composed from Layer 1 crates. These modules provide opinionated mid-level building blocks for `vael-*` applications and any other Rust application without pulling in `laravel-rust`, `axum`, or another web framework:
+**`vaelx` = extensions/modules for applications** — reusable, framework-agnostic building blocks that make it easy to bootstrap new `vael*` applications (and third-party Rust apps) without pulling in `laravel-rust`, `axum`, `actix`, or any specific web framework:
 
 | Planned Repo | Role | Built On (Layer 1) |
 | --- | --- | --- |
-| `rs-vael-auth` | Auth domain contracts, Argon2id/BLAKE3/MFA/passkey/API-key/RBAC workflows, and net-new database stores ([plan](rs-vael-auth.md)) | `neotales-dbapi`, `neotales-migration` |
-| `rs-vael-cache` | Reusable caching and session storage abstractions across memory, SQL databases, and external backends | `neotales-dbapi`, `neotales-resilience` |
-| `rs-vael-config` | Application configuration conventions, layered loaders, secret hooks, and schema validation | `neotales-config`, `neotales-dotenv`, `neotales-env` |
-| `rs-vael-vaults` | Application-level secret resolution, rotation, and key management workflows | `neotales-vaults-*`, `neotales-age`, `neotales-keepass` |
+| `vaelx-auth` | Auth domain contracts, Argon2id/BLAKE3/MFA/passkey/API-key/RBAC workflows, conditional per-feature migrations, DBAPI stores, OIDC IdP, and JWKS verifier ([plan](rs-vael-auth.md)) | `neotales-dbapi`, `neotales-migration` |
+| `vaelx-alerts` | Multi-sink alerting router (Webhook, Slack, Discord, Teams, Gotify, ntfy, SMS, Email) | `neotales-retry`, `neotales-resilience-http` |
+| `vaelx-cache` | Reusable caching and session storage abstractions across memory, SQL databases, and external backends | `neotales-dbapi`, `neotales-resilience` |
+| `vaelx-config` | Application configuration conventions, layered loaders, secret hooks, and schema validation | `neotales-config`, `neotales-dotenv`, `neotales-env` |
+| `vaelx-vaults` | Application-level secret resolution, rotation, and key management workflows | `neotales-vaults-*`, `neotales-age`, `neotales-keepass` |
 
-Additional `rs-vael-*` repositories follow the same boundary: zero dependency on web frameworks.
+**Hard rule:** `vaelx-*` crates MUST NOT depend on `laravel-rust` (or Axum/Actix). Callers on other frameworks use `vaelx-auth*` directly and ignore `vaelx-laravel-auth`.
 
-### Layer 3: Framework adapters (such as `rs-laravel`)
+### Layer 3: Framework adapters (`vaelx-laravel-*`, future `vaelx-axum-*`)
 
-Thin glue repositories that adapt Layer 1 and Layer 2 modules into one framework's conventions. In `rs-laravel`, crates register `ServiceProvider` implementations, container singletons, `RequestGuard` and `UserProvider` adapters, cookie encryption exemptions, `Router` endpoints, and environment defaults for `laravel-rust` while leaving all core logic in Layer 1 and Layer 2.
+High-level framework integration modules that adapt Layer 1 (`neotales-*`) and Layer 2 (`vaelx-*`) modules into a web framework's idioms:
 
-Swapping or supporting another framework (or running the same domain logic inside a CLI or background worker) requires changes only in Layer 3.
+- **`vaelx-laravel-*`** (`vaelx-laravel-dbapi` with `neotales-dbapi` model/query-builder parity, `vaelx-laravel-config` wrapping `neotales-config`, `vaelx-laravel-resilience` wrapping `neotales-retry`/`neotales-resilience`, and `vaelx-laravel-auth` providing high-level Laravel models, guards, middleware, and relocatable routes).
+- **Future `vaelx-axum-*`** (`vaelx-axum-auth`, etc.) will provide equivalent high-level Axum ergonomics over the exact same `vaelx-*` core crates.
 
-## Prototypes branch
+### Layer 4: Product applications (`vaelspire*`)
 
-Both `neotales/rs` and `neotales/rs-laravel` maintain a long-running orphan branch named `prototypes` with completely independent history from `dev`:
+Application-specific code, branding/UI (`ui/`, Obsidian Forge console), OIDC/SCIM/SAML/GDPR/Org-SSO platform wiring, and CLI (`vaelspire-app`, `vaelspire-cli`) that build on and override `vaelx-*` / `vaelx-laravel-*` as needed.
 
-- Use `prototypes` for git submodules, cross-repo integration experiments, and POCs without cluttering `dev` history.
-- Never merge `prototypes` into `dev`. Promote finished work by extracting clean crates or commits onto `dev` or a dedicated `rs-vael-*` repository.
+## Prototype branches
+
+Active cross-repo experiments (`vaelspire` `prototype`, `rs-laravel` `prototypes`) use git submodules (`rs-db`, `rs-retry`, `rs-config`) and workspace paths while evolving crates together. `dev` branches never commit `.gitmodules` or `submodules/`; finished crates extract to their own repositories (`neotales/vaelx-auth`, `neotales/vaelx-laravel`, etc.) before promoting to `dev`.
