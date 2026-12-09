@@ -66,12 +66,12 @@ Generated from workspace manifests and `Cargo.lock` files by [`tools/audit-deps.
 | `neotales-migration-postgres` | `0.0.0-alpha.3` | `laravel`: 0.0.0-alpha.2; `vaelx-audit`: 0.0.0-alpha.3; `vaelx-auth`: 0.0.0-alpha.3; `vaelx-laravel-dbapi`: 0.0.0-alpha.3 |
 | `neotales-migration-sqlite` | `0.0.0-alpha.3` | `laravel`: 0.0.0-alpha.2; `vaelx-audit`: 0.0.0-alpha.3; `vaelx-auth`: 0.0.0-alpha.3; `vaelx-laravel-dbapi`: 0.0.0-alpha.3 |
 | `neotales-mysql-wire` | `0.0.0-alpha.3` | `db`: =0.0.0-alpha.2 (workspace) |
-| `neotales-ospm-archives` | unpublished | `ospm`: 0.0.0-alpha.0 (workspace) |
-| `neotales-ospm-core` | unpublished | `ospm`: 0.0.0-alpha.0 (workspace) |
-| `neotales-ospm-lang-tools` | unpublished | `ospm`: 0.0.0-alpha.0 (workspace) |
-| `neotales-ospm-linux` | unpublished | `ospm`: 0.0.0-alpha.0 (workspace) |
-| `neotales-ospm-unix` | unpublished | `ospm`: 0.0.0-alpha.0 (workspace) |
-| `neotales-ospm-windows` | unpublished | `ospm`: 0.0.0-alpha.0 (workspace) |
+| `neotales-ospm-archives` | `0.0.0-alpha.1` | `ospm`: 0.0.0-alpha.1 (workspace) |
+| `neotales-ospm-core` | `0.0.0-alpha.1` | `ospm`: 0.0.0-alpha.1 (workspace) |
+| `neotales-ospm-lang-tools` | `0.0.0-alpha.1` | `ospm`: 0.0.0-alpha.1 (workspace) |
+| `neotales-ospm-linux` | `0.0.0-alpha.1` | `ospm`: 0.0.0-alpha.1 (workspace) |
+| `neotales-ospm-unix` | `0.0.0-alpha.1` | `ospm`: 0.0.0-alpha.1 (workspace) |
+| `neotales-ospm-windows` | `0.0.0-alpha.1` | `ospm`: 0.0.0-alpha.1 (workspace) |
 | `neotales-resilience` | `0.0.0-alpha.2` | `db`: =0.0.0-alpha.2; `laravel`: 0.0.0-alpha.1; `vaelx-laravel-resilience`: 0.0.0-alpha.2; `vaults`: =0.0.0-alpha.2 |
 | `neotales-resilience-http` | `0.0.0-alpha.2` | `notification-sinks`: 0.0.0-alpha.2; `vaelx-laravel-resilience`: 0.0.0-alpha.2 |
 | `neotales-retry` | `0.0.0-alpha.2` | `db`: =0.0.0-alpha.2; `laravel`: 0.0.0-alpha.1; `notification-sinks`: 0.0.0-alpha.2; `retry`: =0.0.0-alpha.1 (workspace); `vaelx-audit`: 0.0.0-alpha.2; `vaelx-laravel-resilience`: 0.0.0-alpha.2; `vaults`: =0.0.0-alpha.2 |

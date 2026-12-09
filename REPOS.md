@@ -18,7 +18,7 @@ Generated from local repository checkouts by [`tools/audit-deps.py`](tools/audit
 | `keepass/` | [rs-keepass](https://github.com/neotales/rs-keepass) | 2 | `0.0.0-alpha.6` | `0.0.0-alpha.6` | `1.9.2` | Multi-crate workspace containing `neotales-keepass`, `neotales-keepass-platform`. |
 | `laravel/` | [rs-laravel](https://github.com/neotales/rs-laravel) | 13 | `0.0.0-alpha.0` | unpublished | `1.9.2` | Multi-crate workspace containing `neotales-laravel-auth`, `neotales-laravel-auth-core`, `neotales-laravel-auth-engine`, `neotales-laravel-auth-store-mssql`, and 9 more. |
 | `notification-sinks/` | [rs-notification-sinks](https://github.com/neotales/rs-notification-sinks) | 1 | `0.0.0-alpha.1` | `0.0.0-alpha.1` | `1.9.2` | Multi-sink notification and alerting router for Rust (Webhook, Slack, Discord, Teams, Gotify, ntfy, SMS, Email) |
-| `ospm/` | [rs-ospm](https://github.com/neotales/rs-ospm) | 9 | `0.0.0`, `0.0.0-alpha.0` | unpublished | `1.9.2` | Multi-crate workspace containing `neotales-ospm-archives`, `neotales-ospm-core`, `neotales-ospm-e2e`, `neotales-ospm-lang-tools`, and 5 more. |
+| `ospm/` | [rs-ospm](https://github.com/neotales/rs-ospm) | 9 | `0.0.0`, `0.0.0-alpha.1` | `0.0.0-alpha.1` | `1.9.2` | Multi-crate workspace containing `neotales-ospm-archives`, `neotales-ospm-core`, `neotales-ospm-e2e`, `neotales-ospm-lang-tools`, and 5 more. |
 | `repo-template/` | [rs-repo-template](https://github.com/neotales/rs-repo-template) | 0 | template | n/a | n/a | CI, supply-chain policy, and workflow template copied into neotales Rust repositories. |
 | `retry/` | [rs-retry](https://github.com/neotales/rs-retry) | 3 | `0.0.0-alpha.1` | `0.0.0-alpha.2` | - | Multi-crate workspace containing `neotales-resilience`, `neotales-resilience-http`, `neotales-retry`. |
 | `ssh/` | [rs-ssh](https://github.com/neotales/rs-ssh) | 2 | `0.0.0-alpha.5` | `0.0.0-alpha.5` | `1.9.2` | Multi-crate workspace containing `neotales-ssh`, `neotales-ssh-e2e`. |
@@ -51,7 +51,7 @@ Generated from local repository checkouts by [`tools/audit-deps.py`](tools/audit
 | `neotales-config` | `config` | `0.0.0-alpha.2` | [`0.0.0-alpha.2`](https://crates.io/crates/neotales-config) | [docs.rs](https://docs.rs/neotales-config) | Process-local configuration: ordered sources merged into one immutable, typed snapshot | `neotales-dotenv`, `neotales-env` |
 | `neotales-config-keepass` | `keepass` | `0.0.0-alpha.2` | [`0.0.0-alpha.2`](https://crates.io/crates/neotales-config-keepass) | [docs.rs](https://docs.rs/neotales-config-keepass) | KeePass KDBX configuration source for neotales-config: tree mapping, prefix filters, or explicit UUID mappings | `neotales-config`, `neotales-keepass` |
 
-### [rs-db](https://github.com/neotales/rs-db) (`db/`, branch `dev`, `e12c894`)
+### [rs-db](https://github.com/neotales/rs-db) (`db/`, branch `dev`, `2b07f05`)
 
 | Crate | Path | Local Version | crates.io | docs.rs | Description | Internal `neotales-*` Deps |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -70,7 +70,7 @@ Generated from local repository checkouts by [`tools/audit-deps.py`](tools/audit
 | `neotales-dbapi-tls` | `dbapi-tls` | `0.0.0-alpha.2` | [`0.0.0-alpha.3`](https://crates.io/crates/neotales-dbapi-tls) | [docs.rs](https://docs.rs/neotales-dbapi-tls) | Pure-Rust verified TLS transport and RFC 5929 channel binding for neotales-dbapi providers | `neotales-dbapi` |
 | `neotales-klickhouse` | `klickhouse` | `0.0.0-alpha.2` | [`0.0.0-alpha.3`](https://crates.io/crates/neotales-klickhouse) | [docs.rs](https://docs.rs/neotales-klickhouse) | Fork of klickhouse 0.16.0 used as the native ClickHouse transport for neotales-dbapi-clickhouse | - |
 | `neotales-libsql` | `libsql` | `0.0.0-alpha.2` | [`0.0.0-alpha.3`](https://crates.io/crates/neotales-libsql) | [docs.rs](https://docs.rs/neotales-libsql) | Remote-only libSQL transport fork used by neotales-dbapi-libsql | - |
-| `neotales-migration` | `migration` | `0.0.0-alpha.2` | [`0.0.0-alpha.3`](https://crates.io/crates/neotales-migration) | [docs.rs](https://docs.rs/neotales-migration) | Driver-free validated SQL migration planning and orchestration | - |
+| `neotales-migration` | `migration` | `0.0.0-alpha.2` | [`0.0.0-alpha.3`](https://crates.io/crates/neotales-migration) | [docs.rs](https://docs.rs/neotales-migration) | Driver-free validated SQL migration planning and orchestration | `neotales-dbapi` |
 | `neotales-migration-clickhouse` | `migration-clickhouse` | `0.0.0-alpha.2` | [`0.0.0-alpha.3`](https://crates.io/crates/neotales-migration-clickhouse) | [docs.rs](https://docs.rs/neotales-migration-clickhouse) | Explicit-recovery ClickHouse migrations over neotales-dbapi | `neotales-dbapi`, `neotales-dbapi-clickhouse`, `neotales-migration` |
 | `neotales-migration-libsql` | `migration-libsql` | `0.0.0-alpha.2` | [`0.0.0-alpha.3`](https://crates.io/crates/neotales-migration-libsql) | [docs.rs](https://docs.rs/neotales-migration-libsql) | Transactional remote libSQL/Turso backend for neotales-migration | `neotales-dbapi`, `neotales-dbapi-libsql`, `neotales-migration` |
 | `neotales-migration-mariadb` | `migration-mariadb` | `0.0.0-alpha.2` | [`0.0.0-alpha.3`](https://crates.io/crates/neotales-migration-mariadb) | [docs.rs](https://docs.rs/neotales-migration-mariadb) | Explicit-recovery MariaDB migrations over neotales-dbapi | `neotales-dbapi`, `neotales-dbapi-mariadb`, `neotales-migration` |
@@ -151,19 +151,19 @@ Generated from local repository checkouts by [`tools/audit-deps.py`](tools/audit
 | --- | --- | --- | --- | --- | --- | --- |
 | `neotales-notification-sinks` | `.` | `0.0.0-alpha.1` | [`0.0.0-alpha.1`](https://crates.io/crates/neotales-notification-sinks) | [docs.rs](https://docs.rs/neotales-notification-sinks) | Multi-sink notification and alerting router for Rust (Webhook, Slack, Discord, Teams, Gotify, ntfy, SMS, Email) | `neotales-resilience-http`, `neotales-retry` |
 
-### [rs-ospm](https://github.com/neotales/rs-ospm) (`ospm/`, branch `dev`, `5a016f4`)
+### [rs-ospm](https://github.com/neotales/rs-ospm) (`ospm/`, branch `dev`, `b8e9abb`)
 
 | Crate | Path | Local Version | crates.io | docs.rs | Description | Internal `neotales-*` Deps |
 | --- | --- | --- | --- | --- | --- | --- |
-| `neotales-ospm-archives` | `archives` | `0.0.0-alpha.0` | unpublished | - | Feature-gated MIT crate for verified archive extraction, release selection, GitHub, GitLab, and Aqua recipes | `neotales-exec`, `neotales-ospm-core` |
-| `neotales-ospm-core` | `core` | `0.0.0-alpha.0` | unpublished | - | Portable capability traits for operating system package managers | - |
+| `neotales-ospm-archives` | `archives` | `0.0.0-alpha.1` | [`0.0.0-alpha.1`](https://crates.io/crates/neotales-ospm-archives) | [docs.rs](https://docs.rs/neotales-ospm-archives) | Feature-gated MIT crate for verified archive extraction, release selection, GitHub, GitLab, and Aqua recipes | `neotales-exec`, `neotales-ospm-core` |
+| `neotales-ospm-core` | `core` | `0.0.0-alpha.1` | [`0.0.0-alpha.1`](https://crates.io/crates/neotales-ospm-core) | [docs.rs](https://docs.rs/neotales-ospm-core) | Portable capability traits for operating system package managers | - |
 | `neotales-ospm-e2e` | `e2e` | `0.0.0` | unpublished | - | Containerised integration tests for the OSPM APT command-line backend | - |
-| `neotales-ospm-lang-tools` | `lang-tools` | `0.0.0-alpha.0` | unpublished | - | Feature-gated MIT programming-language tool CLI backends | `neotales-exec`, `neotales-ospm-core` |
-| `neotales-ospm-linux` | `linux` | `0.0.0-alpha.0` | unpublished | - | Feature-gated MIT Linux package manager CLI backends and dynamic LGPL shim clients | `neotales-exec`, `neotales-ospm-core` |
-| `neotales-ospm-linux-shims` | `linux-shims` | `0.0.0-alpha.0` | unpublished | - | Feature-gated LGPL C ABI shims for libapt-pkg, libalpm, librpm, and libflatpak | `neotales-ospm-core` |
-| `neotales-ospm` | `ospm` | `0.0.0-alpha.0` | unpublished | - | Unified MIT facade crate over all consolidated rs-ospm backends (excluding LGPL shims) | `neotales-ospm-archives`, `neotales-ospm-core`, `neotales-ospm-lang-tools`, `neotales-ospm-linux`, `neotales-ospm-unix`, `neotales-ospm-windows` |
-| `neotales-ospm-unix` | `unix` | `0.0.0-alpha.0` | unpublished | - | Feature-gated MIT macOS and BSD package management CLI backends (brew, macports, freebsd-ports) | `neotales-exec`, `neotales-ospm-core` |
-| `neotales-ospm-windows` | `windows` | `0.0.0-alpha.0` | unpublished | - | Feature-gated MIT Windows package managers, COM API, and installer runners | `neotales-exec`, `neotales-ospm-core` |
+| `neotales-ospm-lang-tools` | `lang-tools` | `0.0.0-alpha.1` | [`0.0.0-alpha.1`](https://crates.io/crates/neotales-ospm-lang-tools) | [docs.rs](https://docs.rs/neotales-ospm-lang-tools) | Feature-gated MIT programming-language tool CLI backends | `neotales-exec`, `neotales-ospm-core` |
+| `neotales-ospm-linux` | `linux` | `0.0.0-alpha.1` | [`0.0.0-alpha.1`](https://crates.io/crates/neotales-ospm-linux) | [docs.rs](https://docs.rs/neotales-ospm-linux) | Feature-gated MIT Linux package manager CLI backends and dynamic LGPL shim clients | `neotales-exec`, `neotales-ospm-core` |
+| `neotales-ospm-linux-shims` | `linux-shims` | `0.0.0-alpha.1` | [`0.0.0-alpha.1`](https://crates.io/crates/neotales-ospm-linux-shims) | [docs.rs](https://docs.rs/neotales-ospm-linux-shims) | Feature-gated LGPL C ABI shims for libapt-pkg, libalpm, librpm, and libflatpak | `neotales-ospm-core` |
+| `neotales-ospm` | `ospm` | `0.0.0-alpha.1` | [`0.0.0-alpha.1`](https://crates.io/crates/neotales-ospm) | [docs.rs](https://docs.rs/neotales-ospm) | Unified MIT facade crate over all consolidated rs-ospm backends (excluding LGPL shims) | `neotales-ospm-archives`, `neotales-ospm-core`, `neotales-ospm-lang-tools`, `neotales-ospm-linux`, `neotales-ospm-unix`, `neotales-ospm-windows` |
+| `neotales-ospm-unix` | `unix` | `0.0.0-alpha.1` | [`0.0.0-alpha.1`](https://crates.io/crates/neotales-ospm-unix) | [docs.rs](https://docs.rs/neotales-ospm-unix) | Feature-gated MIT macOS and BSD package management CLI backends (brew, macports, freebsd-ports) | `neotales-exec`, `neotales-ospm-core` |
+| `neotales-ospm-windows` | `windows` | `0.0.0-alpha.1` | [`0.0.0-alpha.1`](https://crates.io/crates/neotales-ospm-windows) | [docs.rs](https://docs.rs/neotales-ospm-windows) | Feature-gated MIT Windows package managers, COM API, and installer runners | `neotales-exec`, `neotales-ospm-core` |
 
 ### [rs-retry](https://github.com/neotales/rs-retry) (`retry/`, branch `dev`, `ee9fe57`)
 
