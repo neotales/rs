@@ -151,7 +151,7 @@ Generated from local repository checkouts by [`tools/audit-deps.py`](tools/audit
 | --- | --- | --- | --- | --- | --- | --- |
 | `neotales-notification-sinks` | `.` | `0.0.0-alpha.1` | [`0.0.0-alpha.1`](https://crates.io/crates/neotales-notification-sinks) | [docs.rs](https://docs.rs/neotales-notification-sinks) | Multi-sink notification and alerting router for Rust (Webhook, Slack, Discord, Teams, Gotify, ntfy, SMS, Email) | `neotales-resilience-http`, `neotales-retry` |
 
-### [rs-ospm](https://github.com/neotales/rs-ospm) (`ospm/`, branch `dev`, `ca4df76`)
+### [rs-ospm](https://github.com/neotales/rs-ospm) (`ospm/`, branch `dev`, `5a016f4`)
 
 | Crate | Path | Local Version | crates.io | docs.rs | Description | Internal `neotales-*` Deps |
 | --- | --- | --- | --- | --- | --- | --- |
