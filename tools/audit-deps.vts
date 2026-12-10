@@ -1,0 +1,827 @@
+#!/usr/bin/env vjs
+// Audit neotales/vaelx Rust repositories, regenerate REPOS.md / DEPENDENCIES.md,
+// and check zeroize, internal dependency lag, external drift, and yanked crates.
+
+import { execSync } from "vael:exec";
+import { fetch } from "vael:fetch";
+import { exists, readDir, readTextFile, writeTextFile } from "vael:fs";
+import { posix as path } from "vael:path";
+import process from "node:process";
+import { fileURLToPath } from "node:url";
+import { parseToml, type TomlTable, type TomlValue } from "./lib/toml.vts";
+
+const SCRIPT_PATH = fileURLToPath(import.meta.url);
+const TOOLS_DIR = path.dirname(SCRIPT_PATH);
+const ROOT = path.dirname(TOOLS_DIR);
+const CONFORMANCE_PREFIX = "tokio-postgres/conformance/";
+const DEFAULT_BRANCH = "dev";
+const USER_AGENT = "neotales-rs-audit (https://github.com/neotales/rs)";
+const FETCH_CONCURRENCY = 16;
+
+interface CrateInfo {
+  readonly repoDir: string;
+  readonly repoName: string;
+  readonly name: string;
+  readonly manifestRelDir: string;
+  readonly version: string;
+  readonly publishable: boolean;
+  readonly description: string;
+  readonly rustVersion: string | null;
+  readonly neotalesDeps: string[];
+}
+
+interface RepoInfo {
+  readonly dirName: string;
+  readonly repoName: string;
+  readonly githubUrl: string;
+  readonly branch: string;
+  readonly headShort: string;
+  readonly crates: CrateInfo[];
+  readonly zeroizeLockVersions: string[];
+  readonly lockVersions: Map<string, Set<string>>;
+  readonly declaredDeps: Map<string, Set<string>>;
+}
+
+interface SparsePackageInfo {
+  readonly latestAny: string | null;
+  readonly latestStable: string | null;
+  readonly yanked: Set<string>;
+}
+
+interface ParsedSemver {
+  readonly major: number;
+  readonly minor: number;
+  readonly patch: number;
+  readonly pre: string[];
+}
+
+function asTable(value: unknown): TomlTable | null {
+  if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+    return value as TomlTable;
+  }
+  return null;
+}
+
+function asString(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
+}
+
+function parseSemver(version: string): ParsedSemver | null {
+  const withoutBuild = version.split("+")[0] ?? version;
+  const match = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(withoutBuild);
+  if (!match) {
+    return null;
+  }
+  return {
+    major: Number(match[1]),
+    minor: Number(match[2]),
+    patch: Number(match[3]),
+    pre: match[4] ? match[4].split(".") : [],
+  };
+}
+
+function compareSemver(a: string, b: string): number {
+  const pa = parseSemver(a);
+  const pb = parseSemver(b);
+  if (!pa && !pb) {
+    return a < b ? -1 : a > b ? 1 : 0;
+  }
+  if (!pa) return -1;
+  if (!pb) return 1;
+
+  if (pa.major !== pb.major) return pa.major - pb.major;
+  if (pa.minor !== pb.minor) return pa.minor - pb.minor;
+  if (pa.patch !== pb.patch) return pa.patch - pb.patch;
+
+  if (pa.pre.length === 0 && pb.pre.length === 0) return 0;
+  if (pa.pre.length === 0) return 1;
+  if (pb.pre.length === 0) return -1;
+
+  const len = Math.max(pa.pre.length, pb.pre.length);
+  for (let i = 0; i < len; i++) {
+    const ai = pa.pre[i];
+    const bi = pb.pre[i];
+    if (ai === undefined) return -1;
+    if (bi === undefined) return 1;
+    if (ai === bi) continue;
+
+    const aNum = /^\d+$/.test(ai);
+    const bNum = /^\d+$/.test(bi);
+    if (aNum && bNum) {
+      const diff = Number(ai) - Number(bi);
+      if (diff !== 0) return diff;
+    } else if (aNum !== bNum) {
+      return aNum ? -1 : 1;
+    } else {
+      return ai < bi ? -1 : 1;
+    }
+  }
+  return 0;
+}
+
+function sortSemver(versions: Iterable<string>): string[] {
+  return [...versions].sort(compareSemver);
+}
+
+function sparseIndexPath(pkg: string): string {
+  const name = pkg.toLowerCase();
+  if (name.length === 1) return `1/${name}`;
+  if (name.length === 2) return `2/${name}`;
+  if (name.length === 3) return `3/${name[0]}/${name}`;
+  return `${name.slice(0, 2)}/${name.slice(2, 4)}/${name}`;
+}
+
+async function fetchSparseCrateInfo(pkg: string): Promise<SparsePackageInfo> {
+  const url = `https://index.crates.io/${sparseIndexPath(pkg)}`;
+  const yanked = new Set<string>();
+  let latestAny: string | null = null;
+  let latestStable: string | null = null;
+
+  try {
+    const resp = await fetch(url, {
+      userAgent: USER_AGENT,
+      timeoutMs: 15_000,
+    });
+    if (!resp.ok) {
+      return { latestAny, latestStable, yanked };
+    }
+    const text = await resp.text();
+    for (const rawLine of text.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line) continue;
+      let entry: { vers?: unknown; yanked?: unknown };
+      try {
+        entry = JSON.parse(line) as { vers?: unknown; yanked?: unknown };
+      } catch {
+        continue;
+      }
+      if (typeof entry.vers !== "string") continue;
+      if (entry.yanked === true) {
+        yanked.add(entry.vers);
+        continue;
+      }
+      if (!parseSemver(entry.vers)) continue;
+      if (latestAny === null || compareSemver(entry.vers, latestAny) > 0) {
+        latestAny = entry.vers;
+      }
+      if (!entry.vers.includes("-")) {
+        if (latestStable === null || compareSemver(entry.vers, latestStable) > 0) {
+          latestStable = entry.vers;
+        }
+      }
+    }
+  } catch {
+    return { latestAny: null, latestStable: null, yanked };
+  }
+
+  return { latestAny, latestStable, yanked };
+}
+
+async function fetchAllCratesIo(packages: string[]): Promise<Map<string, SparsePackageInfo>> {
+  const results = new Map<string, SparsePackageInfo>();
+  const unique = [...new Set(packages)].sort();
+  let cursor = 0;
+
+  async function worker(): Promise<void> {
+    while (true) {
+      const index = cursor;
+      cursor += 1;
+      if (index >= unique.length) {
+        return;
+      }
+      const pkg = unique[index]!;
+      const info = await fetchSparseCrateInfo(pkg);
+      results.set(pkg, info);
+    }
+  }
+
+  const workers: Promise<void>[] = [];
+  const workerCount = Math.min(FETCH_CONCURRENCY, unique.length);
+  for (let i = 0; i < workerCount; i++) {
+    workers.push(worker());
+  }
+  await Promise.all(workers);
+  return results;
+}
+
+function runGit(repoDir: string, args: string[]): string {
+  try {
+    const output = execSync(["git", "-C", repoDir, ...args], {
+      stdout: "piped",
+      stderr: "piped",
+    });
+    if (!output.success) {
+      return "";
+    }
+    return output.text().trim();
+  } catch {
+    return "";
+  }
+}
+
+function githubHttpsUrl(remoteUrl: string, fallbackName: string): [string, string] {
+  if (!remoteUrl) {
+    return [`https://github.com/neotales/${fallbackName}`, fallbackName];
+  }
+  let cleaned = remoteUrl.replace(/\/+$/, "").replace(/\.git$/, "");
+  if (cleaned.startsWith("git@github.com:")) {
+    cleaned = `https://github.com/${cleaned.slice("git@github.com:".length)}`;
+  } else if (cleaned.startsWith("ssh://git@github.com/")) {
+    cleaned = `https://github.com/${cleaned.slice("ssh://git@github.com/".length)}`;
+  }
+  const parts = cleaned.split("/");
+  const name = parts[parts.length - 1] || fallbackName;
+  return [cleaned, name];
+}
+
+function findManifests(rootDir: string): string[] {
+  const manifests: string[] = [];
+
+  function walk(dir: string): void {
+    const entries = readDir(dir).sort((a, b) =>
+      a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+    );
+    for (const entry of entries) {
+      if (entry.isDirectory) {
+        if (entry.name === "target" || entry.name === ".git") {
+          continue;
+        }
+        walk(path.join(dir, entry.name));
+      } else if (entry.isFile && entry.name === "Cargo.toml") {
+        manifests.push(path.join(dir, entry.name));
+      }
+    }
+  }
+
+  walk(rootDir);
+  return manifests;
+}
+
+function extractDepSpec(rawSpec: TomlValue, workspaceInherited: TomlValue | undefined): string {
+  if (typeof rawSpec === "string") {
+    return rawSpec;
+  }
+  const tbl = asTable(rawSpec);
+  if (!tbl) {
+    return String(rawSpec);
+  }
+  if (tbl.workspace === true && workspaceInherited !== undefined) {
+    return extractDepSpec(workspaceInherited, undefined);
+  }
+  const parts: string[] = [];
+  const version = asString(tbl.version);
+  if (version !== null) {
+    parts.push(version);
+  }
+  const gitUrl = asString(tbl.git);
+  if (gitUrl !== null) {
+    parts.push(`git:${gitUrl}`);
+  }
+  const depPath = asString(tbl.path);
+  if (depPath !== null && version === null) {
+    parts.push(`path:${depPath}`);
+  }
+  if (parts.length > 0) {
+    return parts.join(", ");
+  }
+  return tbl.workspace === true ? "workspace" : "unspecified";
+}
+
+function recordDepTable(
+  depTable: TomlTable | null,
+  wsDeps: TomlTable,
+  declaredDeps: Map<string, Set<string>>,
+  crateInternalDeps: Set<string>,
+  includeInternal: boolean,
+): void {
+  if (!depTable) return;
+  for (const [depKey, rawSpec] of Object.entries(depTable)) {
+    const specTable = asTable(rawSpec);
+    const pkgName = asString(specTable?.package) ?? depKey;
+    const specText = extractDepSpec(rawSpec, wsDeps[depKey]);
+    let set = declaredDeps.get(pkgName);
+    if (!set) {
+      set = new Set<string>();
+      declaredDeps.set(pkgName, set);
+    }
+    set.add(specText);
+    if (includeInternal && (pkgName.startsWith("neotales-") || pkgName.startsWith("vaelx-"))) {
+      crateInternalDeps.add(pkgName);
+    }
+  }
+}
+
+function recordSectionDeps(
+  manifest: TomlTable,
+  wsDeps: TomlTable,
+  declaredDeps: Map<string, Set<string>>,
+  crateInternalDeps: Set<string>,
+): void {
+  recordDepTable(asTable(manifest.dependencies), wsDeps, declaredDeps, crateInternalDeps, true);
+  for (const section of ["dev-dependencies", "build-dependencies"]) {
+    recordDepTable(asTable(manifest[section]), wsDeps, declaredDeps, crateInternalDeps, false);
+  }
+  const targets = asTable(manifest.target);
+  if (targets) {
+    for (const targetCfg of Object.values(targets)) {
+      const targetTable = asTable(targetCfg);
+      if (!targetTable) continue;
+      recordDepTable(asTable(targetTable.dependencies), wsDeps, declaredDeps, crateInternalDeps, true);
+      for (const section of ["dev-dependencies", "build-dependencies"]) {
+        recordDepTable(asTable(targetTable[section]), wsDeps, declaredDeps, crateInternalDeps, false);
+      }
+    }
+  }
+}
+
+function resolveInheritedString(
+  rawValue: unknown,
+  wsValue: unknown,
+  fallback: string | null = null,
+): string | null {
+  const tbl = asTable(rawValue);
+  if (tbl?.workspace === true) {
+    return asString(wsValue) ?? fallback;
+  }
+  return asString(rawValue) ?? fallback;
+}
+
+function loadRepoInfo(repoDir: string, dirName: string): RepoInfo {
+  const branch = runGit(repoDir, ["rev-parse", "--abbrev-ref", "HEAD"]) || "?";
+  const remoteUrl = runGit(repoDir, ["remote", "get-url", "origin"]);
+  const headShort = runGit(repoDir, ["rev-parse", "--short", "HEAD"]) || "?";
+  const [githubUrl, repoName] = githubHttpsUrl(remoteUrl, dirName);
+
+  const declaredDeps = new Map<string, Set<string>>();
+  let wsPkg: TomlTable = {};
+  let wsDeps: TomlTable = {};
+
+  const rootManifestPath = path.join(repoDir, "Cargo.toml");
+  if (exists(rootManifestPath)) {
+    const rootToml = parseToml(readTextFile(rootManifestPath));
+    const ws = asTable(rootToml.workspace);
+    wsPkg = asTable(ws?.package) ?? {};
+    wsDeps = asTable(ws?.dependencies) ?? {};
+
+    for (const [depKey, rawSpec] of Object.entries(wsDeps)) {
+      const specTable = asTable(rawSpec);
+      const pkgName = asString(specTable?.package) ?? depKey;
+      const specText = extractDepSpec(rawSpec, undefined);
+      let set = declaredDeps.get(pkgName);
+      if (!set) {
+        set = new Set<string>();
+        declaredDeps.set(pkgName, set);
+      }
+      set.add(specText);
+    }
+  }
+
+  const crates: CrateInfo[] = [];
+  for (const manifestPath of findManifests(repoDir)) {
+    const relManifest = path.relative(repoDir, manifestPath);
+    const relDirRaw = path.dirname(relManifest);
+    const manifestRelDir = relDirRaw === "" ? "." : relDirRaw;
+    if (manifestRelDir.startsWith(CONFORMANCE_PREFIX)) {
+      continue;
+    }
+    const manifest = parseToml(readTextFile(manifestPath));
+    const pkg = asTable(manifest.package);
+    const crateName = asString(pkg?.name);
+    if (!pkg || crateName === null) {
+      continue;
+    }
+
+    const crateInternalDeps = new Set<string>();
+    recordSectionDeps(manifest, wsDeps, declaredDeps, crateInternalDeps);
+
+    const version = resolveInheritedString(pkg.version, wsPkg.version, "?") ?? "?";
+    const description = resolveInheritedString(pkg.description, wsPkg.description, "") ?? "";
+    const rustVersion = resolveInheritedString(pkg["rust-version"], wsPkg["rust-version"], null);
+    const publishable = pkg.publish !== false;
+
+    crates.push({
+      repoDir: dirName,
+      repoName,
+      name: crateName,
+      manifestRelDir,
+      version,
+      publishable,
+      description: description.replace(/\s+/g, " ").trim(),
+      rustVersion,
+      neotalesDeps: [...crateInternalDeps].sort(),
+    });
+  }
+
+  crates.sort((a, b) =>
+    a.manifestRelDir < b.manifestRelDir ? -1 : a.manifestRelDir > b.manifestRelDir ? 1 : 0,
+  );
+
+  const lockVersions = new Map<string, Set<string>>();
+  const zeroizeVersions = new Set<string>();
+  const lockPath = path.join(repoDir, "Cargo.lock");
+  if (exists(lockPath)) {
+    const lockToml = parseToml(readTextFile(lockPath));
+    const packages = Array.isArray(lockToml.package) ? lockToml.package : [];
+    for (const entry of packages) {
+      const entryTable = asTable(entry);
+      if (!entryTable) continue;
+      if (entryTable.source === undefined) continue;
+      const pkgName = asString(entryTable.name);
+      const pkgVersion = asString(entryTable.version);
+      if (!pkgName || !pkgVersion) continue;
+      let set = lockVersions.get(pkgName);
+      if (!set) {
+        set = new Set<string>();
+        lockVersions.set(pkgName, set);
+      }
+      set.add(pkgVersion);
+      if (pkgName === "zeroize") {
+        zeroizeVersions.add(pkgVersion);
+      }
+    }
+  }
+
+  return {
+    dirName,
+    repoName,
+    githubUrl,
+    branch,
+    headShort,
+    crates,
+    zeroizeLockVersions: sortSemver(zeroizeVersions),
+    lockVersions,
+    declaredDeps,
+  };
+}
+
+function loadAllRepos(): RepoInfo[] {
+  const repos: RepoInfo[] = [];
+  const entries = readDir(ROOT).sort((a, b) =>
+    a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+  );
+  for (const entry of entries) {
+    if (!entry.isDirectory || entry.name.startsWith(".") || entry.name === "tools") {
+      continue;
+    }
+    const repoDir = path.join(ROOT, entry.name);
+    if (!exists(path.join(repoDir, ".git"))) {
+      continue;
+    }
+    repos.push(loadRepoInfo(repoDir, entry.name));
+  }
+  return repos;
+}
+
+function mdEscape(text: string): string {
+  return text.replace(/\|/g, "\\|");
+}
+
+function formatCodeList(items: string[], empty = "-"): string {
+  if (items.length === 0) return empty;
+  return items.map((v) => `\`${v}\``).join(", ");
+}
+
+function renderReposMd(repos: RepoInfo[], cratesIo: Map<string, SparsePackageInfo>): string {
+  const lines: string[] = [
+    "# Repository and Crate Inventory",
+    "",
+    "Generated from local repository checkouts by [`tools/audit-deps.vts`](tools/audit-deps.vts).",
+    "",
+    "## Repositories",
+    "",
+    "| Local Dir | GitHub Repo | Crates | Local Version | crates.io | `zeroize` (`Cargo.lock`) | Description |",
+    "| --- | --- | ---: | --- | --- | --- | --- |",
+  ];
+
+  for (const r of repos) {
+    if (r.dirName === "repo-template") {
+      lines.push(
+        `| \`${r.dirName}/\` | [${r.repoName}](${r.githubUrl}) | 0 | template | n/a | n/a | CI, supply-chain policy, and workflow template copied into neotales Rust repositories. |`,
+      );
+      continue;
+    }
+
+    const crateNames = r.crates.map((c) => c.name);
+    const localVersions = sortSemver(new Set(r.crates.map((c) => c.version)));
+    const publishedSet = new Set<string>();
+    for (const c of r.crates) {
+      if (!c.publishable || c.manifestRelDir.startsWith("vendor/")) continue;
+      const latest = cratesIo.get(c.name)?.latestAny;
+      if (latest) publishedSet.add(latest);
+    }
+    const publishedVersions = sortSemver(publishedSet);
+
+    let desc = "-";
+    if (r.crates.length === 1) {
+      desc = r.crates[0]!.description || "-";
+    } else if (r.crates.length > 1) {
+      const preview = crateNames.slice(0, 4).map((n) => `\`${n}\``).join(", ");
+      const tail = crateNames.length > 4 ? `, and ${crateNames.length - 4} more` : "";
+      desc = `Multi-crate workspace containing ${preview}${tail}.`;
+    }
+
+    const shippableCount = r.crates.filter(
+      (c) => c.name.startsWith("neotales-") || c.name.startsWith("vaelx-"),
+    ).length;
+
+    lines.push(
+      `| \`${r.dirName}/\` | [${r.repoName}](${r.githubUrl}) | ${shippableCount} | ${formatCodeList(localVersions)} | ${formatCodeList(publishedVersions, "unpublished")} | ${formatCodeList(r.zeroizeLockVersions)} | ${mdEscape(desc)} |`,
+    );
+  }
+
+  lines.push("", "## Crates by Repository", "");
+
+  for (const r of repos) {
+    if (r.crates.length === 0) continue;
+    lines.push(`### [${r.repoName}](${r.githubUrl}) (\`${r.dirName}/\`, branch \`${r.branch}\`, \`${r.headShort}\`)`);
+    lines.push("");
+    lines.push("| Crate | Path | Local Version | crates.io | docs.rs | Description | Internal `neotales-*` Deps |");
+    lines.push("| --- | --- | --- | --- | --- | --- | --- |");
+    for (const c of r.crates) {
+      const localCol = c.publishable ? `\`${c.version}\`` : `\`${c.version}\` (\`publish = false\`)`;
+      const latest = c.publishable ? cratesIo.get(c.name)?.latestAny ?? null : null;
+      const cioCol = !c.publishable
+        ? "-"
+        : latest
+          ? `[\`${latest}\`](https://crates.io/crates/${c.name})`
+          : "unpublished";
+      const docsCol = !c.publishable
+        ? "-"
+        : latest
+          ? `[docs.rs](https://docs.rs/${c.name})`
+          : "-";
+      const desc = c.description || "-";
+      const depsCol = formatCodeList(c.neotalesDeps);
+      lines.push(
+        `| \`${c.name}\` | \`${c.manifestRelDir}\` | ${localCol} | ${cioCol} | ${docsCol} | ${mdEscape(desc)} | ${depsCol} |`,
+      );
+    }
+    lines.push("");
+  }
+
+  return `${lines.join("\n").trimEnd()}\n`;
+}
+
+function renderDependenciesMd(repos: RepoInfo[], cratesIo: Map<string, SparsePackageInfo>): string {
+  const zeroizeLatest = cratesIo.get("zeroize")?.latestStable ?? "unknown";
+  const lines: string[] = [
+    "# Shared Dependencies and Audit Status",
+    "",
+    "Generated from workspace manifests and `Cargo.lock` files by [`tools/audit-deps.vts`](tools/audit-deps.vts).",
+    "",
+    `## \`zeroize\` Status (latest on crates.io: \`${zeroizeLatest}\`)`,
+    "",
+    "| Repository | Declared Requirement | `Cargo.lock` Version |",
+    "| --- | --- | --- |",
+  ];
+
+  for (const r of repos) {
+    const declared = r.declaredDeps.get("zeroize");
+    if (!declared && r.zeroizeLockVersions.length === 0) {
+      continue;
+    }
+    const declStr = declared
+      ? [...declared].sort().map((s) => `\`${s}\``).join(", ")
+      : "(transitive)";
+    const lockStr = formatCodeList(r.zeroizeLockVersions);
+    lines.push(`| \`${r.dirName}\` | ${declStr} | ${lockStr} |`);
+  }
+
+  lines.push("");
+  lines.push("## Internal `neotales-*` Dependency Versions");
+  lines.push("");
+  lines.push("| Dependency Crate | Latest Published | Consumers and Declared Requirements |");
+  lines.push("| --- | --- | --- |");
+
+  const internalConsumers = new Map<string, string[]>();
+  for (const r of repos) {
+    const entries = [...r.declaredDeps.entries()].sort((a, b) =>
+      a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0,
+    );
+    for (const [depName, specs] of entries) {
+      if (depName.startsWith("neotales-")) {
+        const list = internalConsumers.get(depName) ?? [];
+        const sortedSpecs = [...specs].sort().join(", ");
+        list.push(`\`${r.dirName}\`: ${sortedSpecs}`);
+        internalConsumers.set(depName, list);
+      }
+    }
+  }
+
+  for (const depName of [...internalConsumers.keys()].sort()) {
+    const latest = cratesIo.get(depName)?.latestAny ?? "unpublished";
+    const consumers = internalConsumers.get(depName)!.join("; ");
+    lines.push(`| \`${depName}\` | \`${latest}\` | ${mdEscape(consumers)} |`);
+  }
+
+  lines.push("");
+  lines.push("## Shared External Dependencies (2 or more repos)");
+  lines.push("");
+  lines.push("| Crate | Latest Stable | Declared Across Repos | `Cargo.lock` Versions Across Repos |");
+  lines.push("| --- | --- | --- | --- |");
+
+  const extDeclared = new Map<string, string[]>();
+  const extLocked = new Map<string, string[]>();
+  for (const r of repos) {
+    const declEntries = [...r.declaredDeps.entries()].sort((a, b) =>
+      a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0,
+    );
+    for (const [depName, specs] of declEntries) {
+      if (depName.startsWith("neotales-")) continue;
+      const list = extDeclared.get(depName) ?? [];
+      list.push(`\`${r.dirName}\`: ${[...specs].sort().join(", ")}`);
+      extDeclared.set(depName, list);
+    }
+
+    const lockEntries = [...r.lockVersions.entries()].sort((a, b) =>
+      a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0,
+    );
+    for (const [depName, versions] of lockEntries) {
+      if (depName.startsWith("neotales-")) continue;
+      const list = extLocked.get(depName) ?? [];
+      list.push(`\`${r.dirName}\`: ${sortSemver(versions).join(", ")}`);
+      extLocked.set(depName, list);
+    }
+  }
+
+  const allExtKeys = [...new Set([...extDeclared.keys(), ...extLocked.keys()])].sort();
+  for (const depName of allExtKeys) {
+    const declList = extDeclared.get(depName) ?? [];
+    const lockList = extLocked.get(depName) ?? [];
+    if (declList.length < 2) continue;
+    const latest = cratesIo.get(depName)?.latestStable ?? "-";
+    const declText = declList.length > 0 ? mdEscape(declList.join("; ")) : "-";
+    const lockText = lockList.length > 0 ? mdEscape(lockList.join("; ")) : "-";
+    lines.push(`| \`${depName}\` | \`${latest}\` | ${declText} | ${lockText} |`);
+  }
+
+  return `${lines.join("\n").trimEnd()}\n`;
+}
+
+function runChecks(
+  repos: RepoInfo[],
+  cratesIo: Map<string, SparsePackageInfo>,
+  strict: boolean,
+): [string[], string[]] {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+
+  for (const r of repos) {
+    if (r.dirName === "repo-template") continue;
+    if (r.branch !== DEFAULT_BRANCH) {
+      warnings.push(`branch: ${r.dirName}/ is on '${r.branch}' instead of '${DEFAULT_BRANCH}'`);
+    }
+    if (!r.githubUrl.includes("/rs-")) {
+      warnings.push(`remote: ${r.dirName}/ origin URL '${r.githubUrl}' does not contain '/rs-'`);
+    }
+    for (const c of r.crates) {
+      if (c.publishable && c.rustVersion !== "1.100") {
+        warnings.push(
+          `rust-version: ${r.dirName}/${c.manifestRelDir} (${c.name}) has '${c.rustVersion}' instead of '1.100'`,
+        );
+      }
+    }
+  }
+
+  const zeroizeLatest = cratesIo.get("zeroize")?.latestStable;
+  for (const r of repos) {
+    const zSpecs = r.declaredDeps.get("zeroize");
+    if (zSpecs) {
+      for (const spec of [...zSpecs].sort()) {
+        if (spec.startsWith("=") || spec.startsWith("<")) {
+          errors.push(`zeroize pin: ${r.dirName} declares '${spec}' instead of caret/unpinned requirement`);
+        }
+      }
+    }
+    if (zeroizeLatest && r.zeroizeLockVersions.length > 0) {
+      for (const lv of r.zeroizeLockVersions) {
+        if (compareSemver(lv, zeroizeLatest) < 0) {
+          errors.push(`zeroize lag: ${r.dirName}/Cargo.lock has ${lv}, latest is ${zeroizeLatest}`);
+        }
+      }
+    }
+  }
+
+  for (const r of repos) {
+    const entries = [...r.declaredDeps.entries()].sort((a, b) =>
+      a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0,
+    );
+    for (const [depName, specs] of entries) {
+      if (!depName.startsWith("neotales-")) continue;
+      const latest = cratesIo.get(depName)?.latestAny;
+      if (!latest) continue;
+      for (const spec of [...specs].sort()) {
+        const clean = spec.replace(" (workspace)", "").trim();
+        if (clean.startsWith("path:") || clean.startsWith("git:")) continue;
+        const normalized = clean.replace(/^=/, "");
+        if (normalized !== latest) {
+          const msg = `neotales lag: ${r.dirName} declares ${depName} '${clean}', latest on crates.io is ${latest}`;
+          if (r.dirName === "laravel") {
+            warnings.push(msg);
+          } else {
+            errors.push(msg);
+          }
+        }
+      }
+    }
+  }
+
+  for (const r of repos) {
+    for (const [pkgName, versions] of r.lockVersions.entries()) {
+      const info = cratesIo.get(pkgName);
+      if (!info || info.yanked.size === 0) continue;
+      for (const ver of sortSemver(versions)) {
+        if (info.yanked.has(ver)) {
+          warnings.push(`yanked in Cargo.lock: ${r.dirName}/Cargo.lock locks yanked ${pkgName} ${ver}`);
+        }
+      }
+    }
+  }
+
+  const extLocked = new Map<string, Map<string, string[]>>();
+  for (const r of repos) {
+    for (const [depName, versions] of r.lockVersions.entries()) {
+      if (depName.startsWith("neotales-")) continue;
+      let repoMap = extLocked.get(depName);
+      if (!repoMap) {
+        repoMap = new Map<string, string[]>();
+        extLocked.set(depName, repoMap);
+      }
+      repoMap.set(r.dirName, sortSemver(versions));
+    }
+  }
+
+  for (const depName of [...extLocked.keys()].sort()) {
+    const repoMap = extLocked.get(depName)!;
+    const distinctSets = new Set([...repoMap.values()].map((vs) => vs.join(",")));
+    if (distinctSets.size > 1 && repoMap.size >= 2) {
+      const summary = [...repoMap.entries()]
+        .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+        .map(([repo, vers]) => `${repo}=${vers.join("/")}`)
+        .join(", ");
+      const msg = `shared lock drift: ${depName} (${summary})`;
+      if (strict) {
+        errors.push(msg);
+      } else {
+        warnings.push(msg);
+      }
+    }
+  }
+
+  return [errors, warnings];
+}
+
+async function main(): Promise<number> {
+  const writeDocs = process.env.AUDIT_WRITE_DOCS === "1";
+  const check = process.env.AUDIT_CHECK === "1";
+  const strict = process.env.AUDIT_STRICT === "1";
+  const offline = process.env.AUDIT_OFFLINE === "1";
+
+  const repos = loadAllRepos();
+
+  const pkgsToQuery = new Set<string>(["zeroize"]);
+  for (const r of repos) {
+    for (const c of r.crates) {
+      if (c.publishable) {
+        pkgsToQuery.add(c.name);
+      }
+    }
+    for (const depName of r.declaredDeps.keys()) {
+      pkgsToQuery.add(depName);
+    }
+    for (const pkgName of r.lockVersions.keys()) {
+      pkgsToQuery.add(pkgName);
+    }
+  }
+
+  let cratesIo = new Map<string, SparsePackageInfo>();
+  if (!offline) {
+    cratesIo = await fetchAllCratesIo([...pkgsToQuery]);
+  }
+
+  if (writeDocs) {
+    writeTextFile(path.join(ROOT, "REPOS.md"), renderReposMd(repos, cratesIo));
+    writeTextFile(path.join(ROOT, "DEPENDENCIES.md"), renderDependenciesMd(repos, cratesIo));
+    console.log(
+      `Updated ${path.join(ROOT, "REPOS.md")} and ${path.join(ROOT, "DEPENDENCIES.md")} (${repos.length} repos).`,
+    );
+  }
+
+  if (check || !writeDocs) {
+    const [errors, warnings] = runChecks(repos, cratesIo, strict);
+    for (const w of warnings) {
+      console.log(`WARN: ${w}`);
+    }
+    for (const e of errors) {
+      console.log(`ERROR: ${e}`);
+    }
+    console.log(
+      `Summary: ${repos.length} repos scanned, ${errors.length} error(s), ${warnings.length} warning(s).`,
+    );
+    return errors.length === 0 ? 0 : 1;
+  }
+
+  return 0;
+}
+
+process.exitCode = await main();

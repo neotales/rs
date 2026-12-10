@@ -1,0 +1,185 @@
+#!/usr/bin/env vjs
+// Registers and verifies a GitHub OIDC trusted publishing config on crates.io.
+
+import { fetch } from "vael:fetch";
+import process from "node:process";
+import { setTimeout as sleep } from "node:timers/promises";
+
+const OWNER = "neotales";
+const WORKFLOW = "release.yml";
+const BASE_URL = "https://crates.io/api/v1/trusted_publishing/github_configs";
+const USER_AGENT = "neotales-rs-trust-publish/1.0 (https://github.com/neotales/rs)";
+
+interface GithubConfig {
+  id?: unknown;
+  crate?: unknown;
+  repository_owner?: unknown;
+  repository_name?: unknown;
+  workflow_filename?: unknown;
+  environment?: unknown;
+}
+
+interface ConfigListResponse {
+  github_configs?: GithubConfig[];
+  meta?: { next_page?: unknown };
+}
+
+interface ConfigCreateResponse {
+  github_config?: GithubConfig;
+}
+
+function fail(message: string, code = 1): never {
+  console.error(message);
+  process.exit(code);
+}
+
+async function apiJson(
+  token: string,
+  method: string,
+  url: string,
+  payload?: unknown,
+): Promise<[number, unknown]> {
+  const headers: Record<string, string> = {
+    Authorization: token,
+    Accept: "application/json",
+    "User-Agent": USER_AGENT,
+  };
+  let body: string | undefined;
+  if (payload !== undefined) {
+    body = JSON.stringify(payload);
+    headers["Content-Type"] = "application/json";
+  }
+
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const resp = await fetch(url, {
+      method,
+      headers,
+      body,
+      timeoutMs: 30_000,
+    });
+    const text = await resp.text();
+    let parsed: unknown = null;
+    if (text.trim().length > 0) {
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        parsed = text;
+      }
+    }
+
+    if (resp.status === 429) {
+      if (attempt === 4) {
+        return [429, parsed];
+      }
+      const waitSec = 30 * (attempt + 1);
+      console.error(`rate-limited (429); retrying in ${waitSec}s...`);
+      await sleep(waitSec * 1000);
+      continue;
+    }
+
+    return [resp.status, parsed];
+  }
+
+  return [500, { error: "exhausted retry loop" }];
+}
+
+function exitOnHttpError(context: string, status: number, body: unknown): void {
+  if (status === 403) {
+    fail(
+      `error: crates.io returned 403 Forbidden (${context}): token lacks trusted_publishing scope or crate ownership (${JSON.stringify(body)})`,
+      3,
+    );
+  }
+  if (status >= 400 || status === 0) {
+    fail(`error: crates.io returned HTTP ${status} (${context}): ${JSON.stringify(body)}`, 1);
+  }
+}
+
+async function listConfigs(token: string, crate: string): Promise<GithubConfig[]> {
+  const url = `${BASE_URL}?per_page=100&crate=${encodeURIComponent(crate)}`;
+  const [status, data] = await apiJson(token, "GET", url);
+  exitOnHttpError(`listing ${crate}`, status, data);
+
+  const parsed = data as ConfigListResponse | null;
+  const configs = parsed?.github_configs ?? [];
+  if (parsed?.meta?.next_page) {
+    fail("error: trusted-publishing list was truncated", 1);
+  }
+  if (configs.length >= 100) {
+    fail("error: trusted-publishing list hit the page cap", 1);
+  }
+  return configs;
+}
+
+function matchesTarget(cfg: GithubConfig, crate: string, repo: string): boolean {
+  const cfgCrate = typeof cfg.crate === "string" ? cfg.crate : "";
+  const cfgOwner = typeof cfg.repository_owner === "string" ? cfg.repository_owner : "";
+  const cfgRepo = typeof cfg.repository_name === "string" ? cfg.repository_name : "";
+  const cfgWorkflow = typeof cfg.workflow_filename === "string" ? cfg.workflow_filename : "";
+  const cfgEnv = typeof cfg.environment === "string" ? cfg.environment : "";
+
+  return (
+    cfgCrate === crate &&
+    cfgOwner.toLowerCase() === OWNER.toLowerCase() &&
+    cfgRepo.toLowerCase() === repo.toLowerCase() &&
+    cfgWorkflow === WORKFLOW &&
+    cfgEnv === ""
+  );
+}
+
+async function main(): Promise<number> {
+  const token = process.env.CARGO_REGISTRY_TOKEN ?? "";
+  const crate = process.env.TRUST_CRATE ?? "";
+  const repo = process.env.TRUST_REPO ?? "";
+
+  if (!token || !crate || !repo) {
+    fail("error: CARGO_REGISTRY_TOKEN, TRUST_CRATE, and TRUST_REPO must be set", 1);
+  }
+
+  const existing = await listConfigs(token, crate);
+  for (const cfg of existing) {
+    if (matchesTarget(cfg, crate, repo)) {
+      console.log(
+        `exists: ${crate} -> ${OWNER}/${repo} (${WORKFLOW}, id=${String(cfg.id ?? "?")}); not adding another`,
+      );
+      return 0;
+    }
+  }
+
+  if (existing.length > 0) {
+    console.error(`error: ${crate} already has other trusted publishing config(s):`);
+    for (const cfg of existing) {
+      console.error(`  ${JSON.stringify(cfg)}`);
+    }
+    return 1;
+  }
+
+  const payload = {
+    github_config: {
+      crate,
+      repository_owner: OWNER,
+      repository_name: repo,
+      workflow_filename: WORKFLOW,
+      environment: null,
+    },
+  };
+
+  const [createStatus, createData] = await apiJson(token, "POST", BASE_URL, payload);
+  exitOnHttpError(`creating config for ${crate}`, createStatus, createData);
+
+  const created = (createData as ConfigCreateResponse | null)?.github_config;
+  const createdId = created?.id ?? "?";
+  console.log(`created: ${crate} -> ${OWNER}/${repo} (${WORKFLOW}, id=${String(createdId)})`);
+
+  const after = await listConfigs(token, crate);
+  const verified = after.some((cfg) => matchesTarget(cfg, crate, repo));
+  if (!verified) {
+    console.error(`error: created config for ${crate} was not found on verification lookup`);
+    return 1;
+  }
+
+  console.log(`verified: ${crate} -> ${OWNER}/${repo} (${WORKFLOW})`);
+  return 0;
+}
+
+process.exitCode = await main();

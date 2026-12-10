@@ -18,9 +18,10 @@ Subfolders inside this directory are separate git clones and are ignored by defa
 ## Release and audit tools
 
 - [`publish.sh`](publish.sh): Manual first publish (`0.0.0-alpha.0`) using an `age`-encrypted crates.io token at `/mnt/vault/cargo_token` and `~/.config/age/atlas.key`.
-- [`trust-publish.sh`](trust-publish.sh): Registers GitHub OIDC trusted publishing on crates.io for a crate and repository (`release.yml`, empty environment), using the same encrypted token and `age` identity.
-- [`tools/audit-deps.py`](tools/audit-deps.py): Audits `zeroize`, `neotales-*` crate versions, and shared dependency drift across all local `rs-*` clones, and regenerates [`REPOS.md`](REPOS.md) and [`DEPENDENCIES.md`](DEPENDENCIES.md).
+- [`trust-publish.sh`](trust-publish.sh) / [`tools/trust-publish.vts`](tools/trust-publish.vts): Registers GitHub OIDC trusted publishing on crates.io for a crate and repository (`release.yml`, empty environment), using the same encrypted token and `age` identity.
+- [`tools/audit-deps`](tools/audit-deps) / [`tools/audit-deps.vts`](tools/audit-deps.vts): Audits `zeroize`, `neotales-*` crate versions, shared dependency drift, and yanked crates across all local `rs-*` clones, and regenerates [`REPOS.md`](REPOS.md) and [`DEPENDENCIES.md`](DEPENDENCIES.md).
 
 ```sh
-python3 tools/audit-deps.py --write-docs --check
+./tools/audit-deps --write-docs --check
+vjs test tools/lib/toml.test.vts
 ```

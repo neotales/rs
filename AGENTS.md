@@ -71,3 +71,7 @@ SSH_AUTH_SOCK=/run/user/1000/ssh-agent.socket
 Do not push with the `gh` OAuth token. That token cannot create or update `.github/workflows`
 without the `workflow` scope, and GitHub rejects those pushes. Do not read private keys, and do not
 fall back to `~/.ssh/id_*` files.
+
+## Scripting
+
+Use VaelJS (`vjs`, `.vts`) for workspace helper and automation scripts rather than Python (`python3` / `.py`), keeping thin POSIX shell wrappers only where interactive CLI flags or secrets handling require them.

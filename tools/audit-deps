@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+
+usage() {
+  cat <<'EOF'
+Usage: tools/audit-deps [--write-docs] [--check] [--strict] [--offline]
+EOF
+}
+
+export AUDIT_WRITE_DOCS=0
+export AUDIT_CHECK=0
+export AUDIT_STRICT=0
+export AUDIT_OFFLINE=0
+
+for arg in "$@"; do
+  case "$arg" in
+    --write-docs)
+      AUDIT_WRITE_DOCS=1
+      ;;
+    --check)
+      AUDIT_CHECK=1
+      ;;
+    --strict)
+      AUDIT_STRICT=1
+      ;;
+    --offline)
+      AUDIT_OFFLINE=1
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      printf 'error: unknown option: %s\n' "$arg" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+done
+
+exec vjs "$script_dir/audit-deps.vts"
