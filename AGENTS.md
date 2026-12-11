@@ -60,6 +60,16 @@ plab. Do not start an import at `0.0.0-alpha.1` or at `0.1.0`. That first upload
 through `publish.sh`, because trusted publishing cannot create a crate. Later versions publish
 from a `v*` tag.
 
+## Versioning and internal dependencies
+
+Cross-repo dependencies on `neotales-*` and `vaelx-*` crates use caret requirements
+(`"0.0.0-alpha.N"`), never `=0.0.0-alpha.N`, so Cargo resolves upward across alpha releases on
+`cargo update`. Reserve `=0.0.0-alpha.N` pins for lockstep sibling crates inside the same
+workspace.
+
+Do not treat `0.0.0` as the compatibility milestone: in Cargo semver, `^0.0.0` only matches
+`0.0.0` (not `0.0.1`). Standard Cargo patch compatibility starts at `0.1.0`.
+
 ## Git push
 
 `SSH_AUTH_SOCK` is unset in agent sessions. Set it before `git push` or `git fetch`:

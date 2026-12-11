@@ -55,6 +55,10 @@ interface ParsedSemver {
   readonly pre: string[];
 }
 
+function isInternalCrate(name: string): boolean {
+  return name.startsWith("neotales-") || name.startsWith("vaelx-");
+}
+
 function asTable(value: unknown): TomlTable | null {
   if (typeof value === "object" && value !== null && !Array.isArray(value)) {
     return value as TomlTable;
@@ -117,6 +121,18 @@ function compareSemver(a: string, b: string): number {
     }
   }
   return 0;
+}
+
+function sameMajorMinorPatch(a: string, b: string): boolean {
+  const pa = parseSemver(a);
+  const pb = parseSemver(b);
+  return (
+    pa !== null &&
+    pb !== null &&
+    pa.major === pb.major &&
+    pa.minor === pb.minor &&
+    pa.patch === pb.patch
+  );
 }
 
 function sortSemver(versions: Iterable<string>): string[] {
@@ -305,7 +321,7 @@ function recordDepTable(
       declaredDeps.set(pkgName, set);
     }
     set.add(specText);
-    if (includeInternal && (pkgName.startsWith("neotales-") || pkgName.startsWith("vaelx-"))) {
+    if (includeInternal && isInternalCrate(pkgName)) {
       crateInternalDeps.add(pkgName);
     }
   }
@@ -520,9 +536,7 @@ function renderReposMd(repos: RepoInfo[], cratesIo: Map<string, SparsePackageInf
       desc = `Multi-crate workspace containing ${preview}${tail}.`;
     }
 
-    const shippableCount = r.crates.filter(
-      (c) => c.name.startsWith("neotales-") || c.name.startsWith("vaelx-"),
-    ).length;
+    const shippableCount = r.crates.filter((c) => isInternalCrate(c.name)).length;
 
     lines.push(
       `| \`${r.dirName}/\` | [${r.repoName}](${r.githubUrl}) | ${shippableCount} | ${formatCodeList(localVersions)} | ${formatCodeList(publishedVersions, "unpublished")} | ${formatCodeList(r.zeroizeLockVersions)} | ${mdEscape(desc)} |`,
@@ -535,7 +549,7 @@ function renderReposMd(repos: RepoInfo[], cratesIo: Map<string, SparsePackageInf
     if (r.crates.length === 0) continue;
     lines.push(`### [${r.repoName}](${r.githubUrl}) (\`${r.dirName}/\`, branch \`${r.branch}\`, \`${r.headShort}\`)`);
     lines.push("");
-    lines.push("| Crate | Path | Local Version | crates.io | docs.rs | Description | Internal `neotales-*` Deps |");
+    lines.push("| Crate | Path | Local Version | crates.io | docs.rs | Description | Internal `neotales-*` / `vaelx-*` Deps |");
     lines.push("| --- | --- | --- | --- | --- | --- | --- |");
     for (const c of r.crates) {
       const localCol = c.publishable ? `\`${c.version}\`` : `\`${c.version}\` (\`publish = false\`)`;
@@ -588,7 +602,7 @@ function renderDependenciesMd(repos: RepoInfo[], cratesIo: Map<string, SparsePac
   }
 
   lines.push("");
-  lines.push("## Internal `neotales-*` Dependency Versions");
+  lines.push("## Internal `neotales-*` / `vaelx-*` Dependency Versions");
   lines.push("");
   lines.push("| Dependency Crate | Latest Published | Consumers and Declared Requirements |");
   lines.push("| --- | --- | --- |");
@@ -599,7 +613,7 @@ function renderDependenciesMd(repos: RepoInfo[], cratesIo: Map<string, SparsePac
       a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0,
     );
     for (const [depName, specs] of entries) {
-      if (depName.startsWith("neotales-")) {
+      if (isInternalCrate(depName)) {
         const list = internalConsumers.get(depName) ?? [];
         const sortedSpecs = [...specs].sort().join(", ");
         list.push(`\`${r.dirName}\`: ${sortedSpecs}`);
@@ -627,7 +641,7 @@ function renderDependenciesMd(repos: RepoInfo[], cratesIo: Map<string, SparsePac
       a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0,
     );
     for (const [depName, specs] of declEntries) {
-      if (depName.startsWith("neotales-")) continue;
+      if (isInternalCrate(depName)) continue;
       const list = extDeclared.get(depName) ?? [];
       list.push(`\`${r.dirName}\`: ${[...specs].sort().join(", ")}`);
       extDeclared.set(depName, list);
@@ -637,7 +651,7 @@ function renderDependenciesMd(repos: RepoInfo[], cratesIo: Map<string, SparsePac
       a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0,
     );
     for (const [depName, versions] of lockEntries) {
-      if (depName.startsWith("neotales-")) continue;
+      if (isInternalCrate(depName)) continue;
       const list = extLocked.get(depName) ?? [];
       list.push(`\`${r.dirName}\`: ${sortSemver(versions).join(", ")}`);
       extLocked.set(depName, list);
@@ -703,23 +717,62 @@ function runChecks(
   }
 
   for (const r of repos) {
+    const localCrateNames = new Set(r.crates.map((c) => c.name));
     const entries = [...r.declaredDeps.entries()].sort((a, b) =>
       a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0,
     );
     for (const [depName, specs] of entries) {
-      if (!depName.startsWith("neotales-")) continue;
+      if (!isInternalCrate(depName)) continue;
+      const intraWorkspace = localCrateNames.has(depName);
       const latest = cratesIo.get(depName)?.latestAny;
-      if (!latest) continue;
       for (const spec of [...specs].sort()) {
         const clean = spec.replace(" (workspace)", "").trim();
-        if (clean.startsWith("path:") || clean.startsWith("git:")) continue;
-        const normalized = clean.replace(/^=/, "");
+        if (
+          clean.startsWith("path:") ||
+          clean.startsWith("git:") ||
+          clean === "workspace" ||
+          clean === "unspecified"
+        ) {
+          continue;
+        }
+        const isExact = clean.startsWith("=");
+        const normalized = clean.replace(/^[\^=]\s*/, "");
+        if (!intraWorkspace && isExact) {
+          errors.push(
+            `cross-repo exact pin: ${r.dirName} declares ${depName} '${clean}' (use caret '${normalized}' instead of '=')`,
+          );
+        }
+        if (!latest) continue;
         if (normalized !== latest) {
-          const msg = `neotales lag: ${r.dirName} declares ${depName} '${clean}', latest on crates.io is ${latest}`;
+          const msg = `internal lag: ${r.dirName} declares ${depName} '${clean}', latest on crates.io is ${latest}`;
           if (r.dirName === "laravel") {
             warnings.push(msg);
+          } else if (isExact) {
+            errors.push(msg);
+          } else if (!intraWorkspace && sameMajorMinorPatch(normalized, latest)) {
+            if (compareSemver(normalized, latest) < 0) {
+              warnings.push(msg);
+            }
           } else {
             errors.push(msg);
+          }
+        }
+      }
+    }
+
+    if (r.dirName !== "laravel") {
+      const lockEntries = [...r.lockVersions.entries()].sort((a, b) =>
+        a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0,
+      );
+      for (const [pkgName, versions] of lockEntries) {
+        if (!isInternalCrate(pkgName)) continue;
+        const latest = cratesIo.get(pkgName)?.latestAny;
+        if (!latest) continue;
+        for (const lv of sortSemver(versions)) {
+          if (compareSemver(lv, latest) < 0) {
+            warnings.push(
+              `locked internal lag: ${r.dirName}/Cargo.lock locks ${pkgName} ${lv}, latest on crates.io is ${latest}`,
+            );
           }
         }
       }
@@ -741,7 +794,7 @@ function runChecks(
   const extLocked = new Map<string, Map<string, string[]>>();
   for (const r of repos) {
     for (const [depName, versions] of r.lockVersions.entries()) {
-      if (depName.startsWith("neotales-")) continue;
+      if (isInternalCrate(depName)) continue;
       let repoMap = extLocked.get(depName);
       if (!repoMap) {
         repoMap = new Map<string, string[]>();
