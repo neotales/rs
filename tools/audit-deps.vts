@@ -4,7 +4,7 @@
 
 import { execSync } from "vael:exec";
 import { fetch } from "vael:fetch";
-import { exists, readDir, readTextFile, writeTextFile } from "vael:fs";
+import { isdirSync, isfileSync, readdirSync, readTextFileSync, writeTextFileSync } from "vael:fs";
 import { posix as path } from "vael:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
@@ -254,7 +254,7 @@ function findManifests(rootDir: string): string[] {
   const manifests: string[] = [];
 
   function walk(dir: string): void {
-    const entries = readDir(dir).sort((a, b) =>
+    const entries = [...readdirSync(dir)].sort((a, b) =>
       a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
     );
     for (const entry of entries) {
@@ -373,8 +373,8 @@ function loadRepoInfo(repoDir: string, dirName: string): RepoInfo {
   let wsDeps: TomlTable = {};
 
   const rootManifestPath = path.join(repoDir, "Cargo.toml");
-  if (exists(rootManifestPath)) {
-    const rootToml = parseToml(readTextFile(rootManifestPath));
+  if (isfileSync(rootManifestPath)) {
+    const rootToml = parseToml(readTextFileSync(rootManifestPath));
     const ws = asTable(rootToml.workspace);
     wsPkg = asTable(ws?.package) ?? {};
     wsDeps = asTable(ws?.dependencies) ?? {};
@@ -400,7 +400,7 @@ function loadRepoInfo(repoDir: string, dirName: string): RepoInfo {
     if (manifestRelDir.startsWith(CONFORMANCE_PREFIX)) {
       continue;
     }
-    const manifest = parseToml(readTextFile(manifestPath));
+    const manifest = parseToml(readTextFileSync(manifestPath));
     const pkg = asTable(manifest.package);
     const crateName = asString(pkg?.name);
     if (!pkg || crateName === null) {
@@ -435,8 +435,8 @@ function loadRepoInfo(repoDir: string, dirName: string): RepoInfo {
   const lockVersions = new Map<string, Set<string>>();
   const zeroizeVersions = new Set<string>();
   const lockPath = path.join(repoDir, "Cargo.lock");
-  if (exists(lockPath)) {
-    const lockToml = parseToml(readTextFile(lockPath));
+  if (isfileSync(lockPath)) {
+    const lockToml = parseToml(readTextFileSync(lockPath));
     const packages = Array.isArray(lockToml.package) ? lockToml.package : [];
     for (const entry of packages) {
       const entryTable = asTable(entry);
@@ -472,7 +472,7 @@ function loadRepoInfo(repoDir: string, dirName: string): RepoInfo {
 
 function loadAllRepos(): RepoInfo[] {
   const repos: RepoInfo[] = [];
-  const entries = readDir(ROOT).sort((a, b) =>
+  const entries = [...readdirSync(ROOT)].sort((a, b) =>
     a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
   );
   for (const entry of entries) {
@@ -480,7 +480,7 @@ function loadAllRepos(): RepoInfo[] {
       continue;
     }
     const repoDir = path.join(ROOT, entry.name);
-    if (!exists(path.join(repoDir, ".git"))) {
+    if (!isdirSync(path.join(repoDir, ".git"))) {
       continue;
     }
     repos.push(loadRepoInfo(repoDir, entry.name));
@@ -853,8 +853,8 @@ async function main(): Promise<number> {
   }
 
   if (writeDocs) {
-    writeTextFile(path.join(ROOT, "REPOS.md"), renderReposMd(repos, cratesIo));
-    writeTextFile(path.join(ROOT, "DEPENDENCIES.md"), renderDependenciesMd(repos, cratesIo));
+    writeTextFileSync(path.join(ROOT, "REPOS.md"), renderReposMd(repos, cratesIo));
+    writeTextFileSync(path.join(ROOT, "DEPENDENCIES.md"), renderDependenciesMd(repos, cratesIo));
     console.log(
       `Updated ${path.join(ROOT, "REPOS.md")} and ${path.join(ROOT, "DEPENDENCIES.md")} (${repos.length} repos).`,
     );
