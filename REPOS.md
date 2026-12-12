@@ -6,7 +6,7 @@ Generated from local repository checkouts by [`tools/audit-deps.vts`](tools/audi
 
 | Local Dir | GitHub Repo | Crates | Local Version | crates.io | `zeroize` (`Cargo.lock`) | Description |
 | --- | --- | ---: | --- | --- | --- | --- |
-| `age/` | [rs-age](https://github.com/neotales/rs-age) | 1 | `0.0.0-alpha.7` | `0.0.0-alpha.7` | `1.9.2` | age v1 file encryption: recipients, identities, plugins, and encrypted containers |
+| `age/` | [rs-age](https://github.com/neotales/rs-age) | 1 | `0.1.0` | `0.1.0` | `1.9.2` | age v1 file encryption: recipients, identities, plugins, and encrypted containers |
 | `args/` | [rs-args](https://github.com/neotales/rs-args) | 1 | `0.1.0` | `0.1.0` | - | Split, join, parse, and build command-line arguments, with no shell evaluation |
 | `config/` | [rs-config](https://github.com/neotales/rs-config) | 2 | `0.0.0-alpha.3` | `0.0.0-alpha.3` | `1.9.2` | Multi-crate workspace containing `neotales-config`, `neotales-config-keepass`. |
 | `db/` | [rs-db](https://github.com/neotales/rs-db) | 25 | `0.0.0-alpha.5`, `0.0.0` | `0.0.0-alpha.5` | `1.9.2` | Multi-crate workspace containing `neotales-dbapi`, `neotales-dbapi-clickhouse`, `neotales-dbapi-d1`, `d1-emulator-worker`, and 22 more. |
@@ -32,11 +32,11 @@ Generated from local repository checkouts by [`tools/audit-deps.vts`](tools/audi
 
 ## Crates by Repository
 
-### [rs-age](https://github.com/neotales/rs-age) (`age/`, branch `dev`, `29bc07a`)
+### [rs-age](https://github.com/neotales/rs-age) (`age/`, branch `dev`, `f0c16db`; released 2026-12-12, tag `v0.1.0`)
 
 | Crate | Path | Local Version | crates.io | docs.rs | Description | Internal `neotales-*` / `vaelx-*` Deps |
 | --- | --- | --- | --- | --- | --- | --- |
-| `neotales-age` | `.` | `0.0.0-alpha.7` | [`0.0.0-alpha.7`](https://crates.io/crates/neotales-age) | [docs.rs](https://docs.rs/neotales-age) | age v1 file encryption: recipients, identities, plugins, and encrypted containers | `neotales-x509` |
+| `neotales-age` | `.` | `0.1.0` | [`0.1.0`](https://crates.io/crates/neotales-age) | [docs.rs](https://docs.rs/neotales-age) | age v1 file encryption: recipients, identities, plugins, and encrypted containers; 83 default / 69 no-SSH normal dependencies; 147/147 C2SP CCTV vectors | Optional `neotales-x509 ^0.1.0` (default `ssh` feature) |
 
 ### [rs-args](https://github.com/neotales/rs-args) (`args/`, branch `dev`, `d1a47d0`)
 

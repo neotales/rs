@@ -27,7 +27,7 @@ Generated from workspace manifests and `Cargo.lock` files by [`tools/audit-deps.
 
 | Dependency Crate | Latest Published | Consumers and Declared Requirements |
 | --- | --- | --- |
-| `neotales-age` | `0.0.0-alpha.7` | `vaults`: 0.0.0-alpha.7 |
+| `neotales-age` | `0.1.0` | `vaults`: 0.0.0-alpha.7 |
 | `neotales-args` | `0.1.0` | `exec`: 0.0.0-alpha.1 |
 | `neotales-config` | `0.0.0-alpha.3` | `config`: 0.0.0-alpha.3; `laravel`: 0.0.0-alpha.0, path:vendor/rs-config/config; `vaelx-laravel-config`: 0.0.0-alpha.3 |
 | `neotales-config-keepass` | `0.0.0-alpha.3` | `laravel`: path:vendor/rs-config/keepass; `vaelx-laravel-config`: 0.0.0-alpha.3 |
