@@ -7,7 +7,7 @@ Generated from local repository checkouts by [`tools/audit-deps.vts`](tools/audi
 | Local Dir | GitHub Repo | Crates | Local Version | crates.io | `zeroize` (`Cargo.lock`) | Description |
 | --- | --- | ---: | --- | --- | --- | --- |
 | `age/` | [rs-age](https://github.com/neotales/rs-age) | 1 | `0.0.0-alpha.7` | `0.0.0-alpha.7` | `1.9.2` | age v1 file encryption: recipients, identities, plugins, and encrypted containers |
-| `args/` | [rs-args](https://github.com/neotales/rs-args) | 1 | `0.0.0-alpha.1` | `0.0.0-alpha.1` | - | Split, join, parse, and build command-line arguments, with no shell evaluation |
+| `args/` | [rs-args](https://github.com/neotales/rs-args) | 1 | `0.1.0` | `0.1.0` | - | Split, join, parse, and build command-line arguments, with no shell evaluation |
 | `config/` | [rs-config](https://github.com/neotales/rs-config) | 2 | `0.0.0-alpha.3` | `0.0.0-alpha.3` | `1.9.2` | Multi-crate workspace containing `neotales-config`, `neotales-config-keepass`. |
 | `db/` | [rs-db](https://github.com/neotales/rs-db) | 25 | `0.0.0-alpha.5`, `0.0.0` | `0.0.0-alpha.5` | `1.9.2` | Multi-crate workspace containing `neotales-dbapi`, `neotales-dbapi-clickhouse`, `neotales-dbapi-d1`, `d1-emulator-worker`, and 22 more. |
 | `docker/` | [rs-docker](https://github.com/neotales/rs-docker) | 5 | `0.0.0-alpha.4` | `0.0.0-alpha.4` | `1.9.2` | Multi-crate workspace containing `neotales-docker-bake`, `neotales-docker-buildkit`, `neotales-docker-compose`, `neotales-docker`, and 1 more. |
@@ -28,7 +28,7 @@ Generated from local repository checkouts by [`tools/audit-deps.vts`](tools/audi
 | `vaelx-laravel-dbapi/` | [rs-vaelx-laravel-dbapi](https://github.com/neotales/rs-vaelx-laravel-dbapi) | 1 | `0.0.0-alpha.3` | `0.0.0-alpha.3` | `1.9.2` | neotales-dbapi pools, migrations, models, and zero-sqlx session/cache/queue drivers for Laravel Rust |
 | `vaelx-laravel-resilience/` | [rs-vaelx-laravel-resilience](https://github.com/neotales/rs-vaelx-laravel-resilience) | 1 | `0.0.0-alpha.2` | `0.0.0-alpha.2` | `1.9.2` | Retry, backoff, circuit-breaker, bulkhead, HTTP resilience, and GCRA throttling for Laravel Rust |
 | `vaults/` | [rs-vaults](https://github.com/neotales/rs-vaults) | 1 | `0.0.0-alpha.4` | `0.0.0-alpha.4` | `1.9.2` | Unified vault interfaces, registry, and opt-in secret, key, and certificate providers |
-| `x509/` | [rs-x509](https://github.com/neotales/rs-x509) | 1 | `0.0.0-alpha.7` | `0.0.0-alpha.7` | `1.9.2` | X.509 certificate identifiers, parsing and generation, and the SSH wire conversions for certificates and keys |
+| `x509/` | [rs-x509](https://github.com/neotales/rs-x509) | 1 | `0.1.0` | `0.0.0-alpha.7` | `1.9.2` | Classical and post-quantum ML-DSA (RFC 9881) X.509 PKI and CSRs, certificate inspection, PEM, and SSH conversions |
 
 ## Crates by Repository
 
@@ -38,11 +38,11 @@ Generated from local repository checkouts by [`tools/audit-deps.vts`](tools/audi
 | --- | --- | --- | --- | --- | --- | --- |
 | `neotales-age` | `.` | `0.0.0-alpha.7` | [`0.0.0-alpha.7`](https://crates.io/crates/neotales-age) | [docs.rs](https://docs.rs/neotales-age) | age v1 file encryption: recipients, identities, plugins, and encrypted containers | `neotales-x509` |
 
-### [rs-args](https://github.com/neotales/rs-args) (`args/`, branch `dev`, `c45afef`)
+### [rs-args](https://github.com/neotales/rs-args) (`args/`, branch `dev`, `d1a47d0`)
 
 | Crate | Path | Local Version | crates.io | docs.rs | Description | Internal `neotales-*` / `vaelx-*` Deps |
 | --- | --- | --- | --- | --- | --- | --- |
-| `neotales-args` | `.` | `0.0.0-alpha.1` | [`0.0.0-alpha.1`](https://crates.io/crates/neotales-args) | [docs.rs](https://docs.rs/neotales-args) | Split, join, parse, and build command-line arguments, with no shell evaluation | - |
+| `neotales-args` | `.` | `0.1.0` | [`0.1.0`](https://crates.io/crates/neotales-args) | [docs.rs](https://docs.rs/neotales-args) | Split, join, parse, and build command-line arguments, with no shell evaluation | - |
 
 ### [rs-config](https://github.com/neotales/rs-config) (`config/`, branch `dev`, `54d1253`)
 
@@ -51,7 +51,7 @@ Generated from local repository checkouts by [`tools/audit-deps.vts`](tools/audi
 | `neotales-config` | `config` | `0.0.0-alpha.3` | [`0.0.0-alpha.3`](https://crates.io/crates/neotales-config) | [docs.rs](https://docs.rs/neotales-config) | Process-local configuration: ordered sources merged into one immutable, typed snapshot | `neotales-dotenv`, `neotales-env` |
 | `neotales-config-keepass` | `keepass` | `0.0.0-alpha.3` | [`0.0.0-alpha.3`](https://crates.io/crates/neotales-config-keepass) | [docs.rs](https://docs.rs/neotales-config-keepass) | KeePass KDBX configuration source for neotales-config: tree mapping, prefix filters, or explicit UUID mappings | `neotales-config`, `neotales-keepass` |
 
-### [rs-db](https://github.com/neotales/rs-db) (`db/`, branch `dev`, `458e87b`)
+### [rs-db](https://github.com/neotales/rs-db) (`db/`, branch `dev`, `d5af0eb`)
 
 | Crate | Path | Local Version | crates.io | docs.rs | Description | Internal `neotales-*` / `vaelx-*` Deps |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -229,8 +229,8 @@ Generated from local repository checkouts by [`tools/audit-deps.vts`](tools/audi
 | --- | --- | --- | --- | --- | --- | --- |
 | `neotales-vaults` | `.` | `0.0.0-alpha.4` | [`0.0.0-alpha.4`](https://crates.io/crates/neotales-vaults) | [docs.rs](https://docs.rs/neotales-vaults) | Unified vault interfaces, registry, and opt-in secret, key, and certificate providers | `neotales-age`, `neotales-exec`, `neotales-keepass`, `neotales-resilience`, `neotales-retry`, `neotales-x509` |
 
-### [rs-x509](https://github.com/neotales/rs-x509) (`x509/`, branch `dev`, `8ddc9b0`)
+### [rs-x509](https://github.com/neotales/rs-x509) (`x509/`, branch `dev`, `c786b1f`)
 
 | Crate | Path | Local Version | crates.io | docs.rs | Description | Internal `neotales-*` / `vaelx-*` Deps |
 | --- | --- | --- | --- | --- | --- | --- |
-| `neotales-x509` | `.` | `0.0.0-alpha.7` | [`0.0.0-alpha.7`](https://crates.io/crates/neotales-x509) | [docs.rs](https://docs.rs/neotales-x509) | X.509 certificate identifiers, parsing and generation, and the SSH wire conversions for certificates and keys | - |
+| `neotales-x509` | `.` | `0.1.0` | [`0.0.0-alpha.7`](https://crates.io/crates/neotales-x509) | [docs.rs](https://docs.rs/neotales-x509) | Classical and post-quantum ML-DSA (RFC 9881) X.509 PKI and CSRs, certificate inspection, PEM, and SSH conversions | - |
