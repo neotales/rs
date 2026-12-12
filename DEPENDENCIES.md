@@ -43,7 +43,7 @@ Generated from workspace manifests and `Cargo.lock` files by [`tools/audit-deps.
 | `neotales-dbapi-sqlite` | `0.0.0-alpha.5` | `db`: =0.0.0-alpha.5; `laravel`: 0.0.0-alpha.2; `vaelx-audit`: 0.0.0-alpha.5; `vaelx-auth`: 0.0.0-alpha.5; `vaelx-laravel-dbapi`: 0.0.0-alpha.5 |
 | `neotales-dbapi-tls` | `0.0.0-alpha.5` | `db`: =0.0.0-alpha.5 |
 | `neotales-docker-buildkit` | `0.0.0-alpha.4` | `docker`: =0.0.0-alpha.4 |
-| `neotales-dotenv` | `0.0.0-alpha.1` | `config`: 0.0.0-alpha.1; `docker`: 0.0.0-alpha.1; `exec`: 0.0.0-alpha.1; `laravel`: 0.0.0-alpha.1 |
+| `neotales-dotenv` | `0.1.0` | `config`: 0.0.0-alpha.1; `docker`: 0.0.0-alpha.1; `exec`: 0.0.0-alpha.1; `laravel`: 0.0.0-alpha.1 |
 | `neotales-env` | `0.0.0-alpha.2` | `config`: 0.0.0-alpha.2; `docker`: 0.0.0-alpha.2; `exec`: 0.0.0-alpha.1; `laravel`: 0.0.0-alpha.1 |
 | `neotales-exec` | `0.0.0-alpha.6` | `exec`: 0.0.0-alpha.3; `ospm`: 0.0.0-alpha.3; `vaults`: 0.0.0-alpha.6 |
 | `neotales-gotmpl` | `0.0.0-alpha.2` | `docker`: 0.0.0-alpha.2; `exec`: 0.0.0-alpha.1; `gotmpl`: path:../gotmpl; `laravel`: 0.0.0-alpha.1 |

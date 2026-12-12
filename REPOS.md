@@ -11,7 +11,7 @@ Generated from local repository checkouts by [`tools/audit-deps.vts`](tools/audi
 | `config/` | [rs-config](https://github.com/neotales/rs-config) | 2 | `0.0.0-alpha.3` | `0.0.0-alpha.3` | `1.9.2` | Multi-crate workspace containing `neotales-config`, `neotales-config-keepass`. |
 | `db/` | [rs-db](https://github.com/neotales/rs-db) | 25 | `0.0.0-alpha.5`, `0.0.0` | `0.0.0-alpha.5` | `1.9.2` | Multi-crate workspace containing `neotales-dbapi`, `neotales-dbapi-clickhouse`, `neotales-dbapi-d1`, `d1-emulator-worker`, and 22 more. |
 | `docker/` | [rs-docker](https://github.com/neotales/rs-docker) | 5 | `0.0.0-alpha.4` | `0.0.0-alpha.4` | `1.9.2` | Multi-crate workspace containing `neotales-docker-bake`, `neotales-docker-buildkit`, `neotales-docker-compose`, `neotales-docker`, and 1 more. |
-| `dotenv/` | [rs-dotenv](https://github.com/neotales/rs-dotenv) | 1 | `0.0.0-alpha.1` | `0.0.0-alpha.1` | - | Parse, edit and write dotenv documents with no I/O, no interpolation and no key policy |
+| `dotenv/` | [rs-dotenv](https://github.com/neotales/rs-dotenv) | 1 | `0.1.0` | `0.1.0` | - | Parse, edit and write dotenv documents with no I/O, no interpolation and no key policy |
 | `env/` | [rs-env](https://github.com/neotales/rs-env) | 1 | `0.0.0-alpha.2` | `0.0.0-alpha.2` | - | Environment interpolation, PATH composition, reversible shell diffs, and explicit process-environment access |
 | `exec/` | [rs-exec](https://github.com/neotales/rs-exec) | 3 | `0.0.0-alpha.3` | `0.0.0-alpha.6` | - | Multi-crate workspace containing `neotales-exec`, `neotales-exec-script`, `neotales-run-script`. |
 | `gotmpl/` | [rs-gotmpl](https://github.com/neotales/rs-gotmpl) | 2 | `0.0.0-alpha.0`, `0.0.0-alpha.2` | `0.0.0-alpha.2` | - | Multi-crate workspace containing `adapter`, `neotales-gotmpl`, `neotales-sprig`. |
@@ -96,7 +96,7 @@ Generated from local repository checkouts by [`tools/audit-deps.vts`](tools/audi
 
 | Crate | Path | Local Version | crates.io | docs.rs | Description | Internal `neotales-*` / `vaelx-*` Deps |
 | --- | --- | --- | --- | --- | --- | --- |
-| `neotales-dotenv` | `.` | `0.0.0-alpha.1` | [`0.0.0-alpha.1`](https://crates.io/crates/neotales-dotenv) | [docs.rs](https://docs.rs/neotales-dotenv) | Parse, edit and write dotenv documents with no I/O, no interpolation and no key policy | - |
+| `neotales-dotenv` | `.` | `0.1.0` | [`0.1.0`](https://crates.io/crates/neotales-dotenv) | [docs.rs](https://docs.rs/neotales-dotenv) | Parse, edit and write dotenv documents with no I/O, no interpolation and no key policy | - |
 
 ### [rs-env](https://github.com/neotales/rs-env) (`env/`, branch `dev`, `d59167b`)
 
