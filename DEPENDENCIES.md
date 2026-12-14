@@ -42,11 +42,11 @@ Generated from workspace manifests and `Cargo.lock` files by [`tools/audit-deps.
 | `neotales-dbapi-postgres` | `0.0.0-alpha.5` | `db`: =0.0.0-alpha.5; `laravel`: 0.0.0-alpha.2; `vaelx-audit`: 0.0.0-alpha.5; `vaelx-auth`: 0.0.0-alpha.5; `vaelx-laravel-dbapi`: 0.0.0-alpha.5 |
 | `neotales-dbapi-sqlite` | `0.0.0-alpha.5` | `db`: =0.0.0-alpha.5; `laravel`: 0.0.0-alpha.2; `vaelx-audit`: 0.0.0-alpha.5; `vaelx-auth`: 0.0.0-alpha.5; `vaelx-laravel-dbapi`: 0.0.0-alpha.5 |
 | `neotales-dbapi-tls` | `0.0.0-alpha.5` | `db`: =0.0.0-alpha.5 |
-| `neotales-docker-buildkit` | `0.0.0-alpha.4` | `docker`: =0.0.0-alpha.4 |
-| `neotales-dotenv` | `0.1.0` | `config`: 0.0.0-alpha.1; `docker`: 0.0.0-alpha.1; `exec`: 0.0.0-alpha.1; `laravel`: 0.0.0-alpha.1 |
-| `neotales-env` | `0.0.0-alpha.2` | `config`: 0.0.0-alpha.2; `docker`: 0.0.0-alpha.2; `exec`: 0.0.0-alpha.1; `laravel`: 0.0.0-alpha.1 |
+| `neotales-docker-buildkit` | `0.1.0` | `docker`: =0.1.0 |
+| `neotales-dotenv` | `0.1.0` | `config`: 0.0.0-alpha.1; `docker`: 0.1; `exec`: 0.0.0-alpha.1; `laravel`: 0.0.0-alpha.1 |
+| `neotales-env` | `0.0.0-alpha.2` | `config`: 0.0.0-alpha.2; `docker`: 0.1; `exec`: 0.0.0-alpha.1; `laravel`: 0.0.0-alpha.1 |
 | `neotales-exec` | `0.0.0-alpha.6` | `exec`: 0.0.0-alpha.3; `ospm`: 0.0.0-alpha.3; `vaults`: 0.0.0-alpha.6 |
-| `neotales-gotmpl` | `0.0.0-alpha.2` | `docker`: 0.0.0-alpha.2; `exec`: 0.0.0-alpha.1; `gotmpl`: path:../gotmpl; `laravel`: 0.0.0-alpha.1 |
+| `neotales-gotmpl` | `0.0.0-alpha.2` | `docker`: 0.1; `exec`: 0.0.0-alpha.1; `gotmpl`: path:../gotmpl; `laravel`: 0.0.0-alpha.1 |
 | `neotales-keepass` | `0.0.0-alpha.6` | `config`: 0.0.0-alpha.6; `keepass`: =0.0.0-alpha.6; `laravel`: 0.0.0-alpha.3; `vaults`: 0.0.0-alpha.6 |
 | `neotales-klickhouse` | `0.0.0-alpha.5` | `db`: =0.0.0-alpha.5 |
 | `neotales-laravel-auth-core` | `unpublished` | `laravel`: 0.0.0-alpha.0 |
@@ -75,10 +75,10 @@ Generated from workspace manifests and `Cargo.lock` files by [`tools/audit-deps.
 | `neotales-resilience` | `0.0.0-alpha.2` | `db`: 0.0.0-alpha.2; `laravel`: 0.0.0-alpha.1; `vaelx-laravel-resilience`: 0.0.0-alpha.2; `vaults`: 0.0.0-alpha.2 |
 | `neotales-resilience-http` | `0.0.0-alpha.2` | `notification-sinks`: 0.0.0-alpha.2; `vaelx-laravel-resilience`: 0.0.0-alpha.2 |
 | `neotales-retry` | `0.0.0-alpha.2` | `db`: 0.0.0-alpha.2; `laravel`: 0.0.0-alpha.1; `notification-sinks`: 0.0.0-alpha.2; `retry`: =0.0.0-alpha.1; `vaelx-audit`: 0.0.0-alpha.2; `vaelx-laravel-resilience`: 0.0.0-alpha.2; `vaults`: 0.0.0-alpha.2 |
-| `neotales-sprig` | `0.0.0-alpha.2` | `docker`: 0.0.0-alpha.2; `exec`: 0.0.0-alpha.1; `gotmpl`: path:../sprig; `laravel`: 0.0.0-alpha.1 |
-| `neotales-ssh` | `0.1.0` | `docker`: 0.0.0-alpha.6; `ssh`: path:.. |
+| `neotales-sprig` | `0.0.0-alpha.2` | `docker`: 0.1; `exec`: 0.0.0-alpha.1; `gotmpl`: path:../sprig; `laravel`: 0.0.0-alpha.1 |
+| `neotales-ssh` | `0.1.0` | `docker`: 0.1; `ssh`: path:.. |
 | `neotales-tokio-postgres` | `0.0.0-alpha.5` | `db`: =0.0.0-alpha.5, path:.. |
-| `neotales-x509` | `0.0.0-alpha.7` | `age`: 0.0.0-alpha.7; `ssh`: 0.1; `vaults`: 0.0.0-alpha.7 |
+| `neotales-x509` | `0.0.0-alpha.7` | `age`: 0.0.0-alpha.7; `docker`: 0.1 (dev); `ssh`: 0.1; `vaults`: 0.0.0-alpha.7 |
 | `vaelx-audit` | `0.0.0-alpha.3` | `vaelx-audit`: 0.0.0-alpha.3 |
 | `vaelx-audit-core` | `0.0.0-alpha.3` | `vaelx-audit`: 0.0.0-alpha.3 |
 | `vaelx-auth` | `0.0.0-alpha.4` | `vaelx-auth`: 0.0.0-alpha.4 |
@@ -131,7 +131,7 @@ Generated from workspace manifests and `Cargo.lock` files by [`tools/audit-deps.
 | `p384` | `0.14.0` | `ssh`: 0.14.0; `vaelx-auth`: 0.14; `x509`: 0.14.0 | `age`: 0.14.0; `docker`: 0.14.0; `ssh`: 0.14.0; `vaelx-auth`: 0.14.0; `vaults`: 0.14.0; `x509`: 0.14.0 |
 | `p521` | `0.14.1` | `ssh`: 0.14.1; `x509`: 0.14.1 | `age`: 0.14.1; `docker`: 0.14.1; `ssh`: 0.14.1; `vaelx-auth`: 0.14.1; `vaults`: 0.14.1; `x509`: 0.14.1 |
 | `percent-encoding` | `2.3.2` | `db`: 2.0; `vaults`: 2 | `db`: 2.3.2; `docker`: 2.3.2; `laravel`: 2.3.2; `notification-sinks`: 2.3.2; `ospm`: 2.3.2; `ssh`: 2.3.2; `vaelx-audit`: 2.3.2; `vaelx-auth`: 2.3.2; `vaelx-laravel-config`: 2.3.2; `vaelx-laravel-dbapi`: 2.3.2; `vaelx-laravel-resilience`: 2.3.2; `vaults`: 2.3.2 |
-| `rcgen` | `0.14.12` | `db`: 0.14.10; `docker`: 0.14.10; `vaults`: 0.14.12 | `age`: 0.14.12; `db`: 0.14.12; `docker`: 0.14.12; `ssh`: 0.14.12; `vaults`: 0.14.12 |
+| `rcgen` | `0.14.12` | `db`: 0.14.10; `vaults`: 0.14.12 | `age`: 0.14.12; `db`: 0.14.12; `ssh`: 0.14.12; `vaults`: 0.14.12 |
 | `regex` | `1.13.2` | `docker`: 1; `ospm`: 1 | `config`: 1.13.2; `db`: 1.13.2; `docker`: 1.13.2; `exec`: 1.13.2; `laravel`: 1.13.2; `ospm`: 1.12.4; `ssh`: 1.13.2; `vaelx-audit`: 1.13.2; `vaelx-auth`: 1.13.2; `vaelx-laravel-config`: 1.13.2; `vaelx-laravel-dbapi`: 1.13.2; `vaelx-laravel-resilience`: 1.13.2; `vaults`: 1.13.2 |
 | `reqwest` | `0.13.5` | `notification-sinks`: 0.12; `ospm`: 0.12; `vaelx-auth`: 0.12; `vaelx-laravel-resilience`: 0.12 | `laravel`: 0.13.5; `notification-sinks`: 0.12.28; `ospm`: 0.12.28; `vaelx-auth`: 0.12.28, 0.13.5; `vaelx-laravel-config`: 0.13.5; `vaelx-laravel-dbapi`: 0.13.5; `vaelx-laravel-resilience`: 0.12.28, 0.13.5 |
 | `rsa` | `0.10.0` | `age`: 0.10.0; `docker`: 0.10.0; `ssh`: 0.10.0; `vaults`: 0.10; `x509`: 0.10.0 | `age`: 0.10.0; `docker`: 0.10.0; `ssh`: 0.10.0; `vaelx-auth`: 0.10.0; `vaults`: 0.10.0; `x509`: 0.10.0 |
@@ -140,7 +140,7 @@ Generated from workspace manifests and `Cargo.lock` files by [`tools/audit-deps.
 | `rustls` | `0.23.49` | `db`: 0.23, 0.23.48; `docker`: 0.23 | `db`: 0.23.48; `docker`: 0.23.48; `laravel`: 0.23.48; `notification-sinks`: 0.23.48; `ospm`: 0.23.48; `ssh`: 0.23.48; `vaelx-audit`: 0.23.48; `vaelx-auth`: 0.23.48; `vaelx-laravel-config`: 0.23.48; `vaelx-laravel-dbapi`: 0.23.48; `vaelx-laravel-resilience`: 0.23.48; `vaults`: 0.23.48 |
 | `rustls-pki-types` | `1.16.0` | `db`: 1.14, 1.16; `docker`: 1.7 | `age`: 1.16.0; `db`: 1.16.0; `docker`: 1.16.0; `laravel`: 1.16.0; `notification-sinks`: 1.16.0; `ospm`: 1.16.0; `ssh`: 1.16.0; `vaelx-audit`: 1.16.0; `vaelx-auth`: 1.16.0; `vaelx-laravel-config`: 1.16.0; `vaelx-laravel-dbapi`: 1.16.0; `vaelx-laravel-resilience`: 1.16.0; `vaults`: 1.16.0 |
 | `saphyr` | `0.4.1` | `config`: 0.0.12; `laravel`: 0.0.12 | `config`: 0.0.12; `laravel`: 0.0.12; `vaelx-laravel-config`: 0.0.12 |
-| `saphyr-parser` | `0.4.1` | `config`: 0.0.12; `laravel`: 0.0.12 | `config`: 0.0.12; `laravel`: 0.0.12; `vaelx-laravel-config`: 0.0.12 |
+| `saphyr-parser` | `0.4.1` | `config`: 0.0.12; `docker`: 0.4; `laravel`: 0.0.12 | `config`: 0.0.12; `docker`: 0.4.1; `laravel`: 0.0.12; `vaelx-laravel-config`: 0.0.12 |
 | `serde` | `1.0.230` | `config`: 1.0; `db`: 1, 1.0; `docker`: 1.0; `gotmpl`: 1.0; `laravel`: 1.0; `notification-sinks`: 1.0; `ospm`: 1; `vaelx-audit`: 1.0; `vaelx-auth`: 1.0; `vaelx-laravel-config`: 1.0; `vaelx-laravel-dbapi`: 1.0; `vaelx-laravel-resilience`: 1.0; `vaults`: 1 | `age`: 1.0.230; `config`: 1.0.230; `db`: 1.0.230; `docker`: 1.0.230; `env`: 1.0.230; `exec`: 1.0.229; `gotmpl`: 1.0.230; `laravel`: 1.0.229; `notification-sinks`: 1.0.230; `ospm`: 1.0.230; `ssh`: 1.0.230; `vaelx-audit`: 1.0.230; `vaelx-auth`: 1.0.230; `vaelx-laravel-config`: 1.0.230; `vaelx-laravel-dbapi`: 1.0.230; `vaelx-laravel-resilience`: 1.0.230; `vaults`: 1.0.230; `x509`: 1.0.230 |
 | `serde_json` | `1.0.157` | `config`: 1.0; `db`: 1, 1.0; `docker`: 1.0; `gotmpl`: 1.0; `laravel`: 1.0; `notification-sinks`: 1.0; `ospm`: 1; `vaelx-audit`: 1.0; `vaelx-auth`: 1.0; `vaelx-laravel-dbapi`: 1.0; `vaelx-laravel-resilience`: 1.0; `vaults`: 1.0.157 | `config`: 1.0.157; `db`: 1.0.157; `docker`: 1.0.157; `gotmpl`: 1.0.157; `laravel`: 1.0.154; `notification-sinks`: 1.0.157; `ospm`: 1.0.157; `ssh`: 1.0.157; `vaelx-audit`: 1.0.157; `vaelx-auth`: 1.0.157; `vaelx-laravel-config`: 1.0.157; `vaelx-laravel-dbapi`: 1.0.157; `vaelx-laravel-resilience`: 1.0.157; `vaults`: 1.0.157 |
 | `sha1` | `0.11.0` | `keepass`: 0.11.0; `laravel`: 0.10; `ssh`: 0.11.0; `vaelx-auth`: 0.10 | `config`: 0.11.0; `db`: 0.6.1; `docker`: 0.11.0; `keepass`: 0.11.0; `laravel`: 0.10.7, 0.11.0; `ssh`: 0.11.0; `vaelx-auth`: 0.10.7, 0.11.0; `vaelx-laravel-config`: 0.11.0; `vaelx-laravel-dbapi`: 0.11.0; `vaelx-laravel-resilience`: 0.11.0; `vaults`: 0.10.7, 0.11.0 |
@@ -153,7 +153,7 @@ Generated from workspace manifests and `Cargo.lock` files by [`tools/audit-deps.
 | `time` | `0.3.55` | `db`: 0.2, 0.3; `keepass`: 0.3; `laravel`: 0.3; `notification-sinks`: 0.3; `vaelx-audit`: 0.3; `vaelx-auth`: 0.3; `vaelx-laravel-dbapi`: 0.3; `vaults`: 0.3; `x509`: 0.3 | `age`: 0.3.55; `config`: 0.3.55; `db`: 0.2.27, 0.3.55; `docker`: 0.3.55; `keepass`: 0.3.55; `laravel`: 0.3.55; `notification-sinks`: 0.3.55; `ospm`: 0.3.55; `ssh`: 0.3.55; `vaelx-audit`: 0.3.55; `vaelx-auth`: 0.3.55; `vaelx-laravel-config`: 0.3.55; `vaelx-laravel-dbapi`: 0.3.55; `vaelx-laravel-resilience`: 0.3.55; `vaults`: 0.3.55; `x509`: 0.3.55 |
 | `tokio` | `1.54.2` | `db`: 1, 1.27, 1.47, 1.50; `docker`: 1.47; `laravel`: 1.47; `notification-sinks`: 1.47; `ssh`: 1.47; `vaelx-audit`: 1.47; `vaelx-auth`: 1.47; `vaelx-laravel-config`: 1.47; `vaelx-laravel-dbapi`: 1.47; `vaelx-laravel-resilience`: 1.47; `vaults`: 1 | `db`: 1.54.1; `docker`: 1.54.1; `laravel`: 1.54.1; `notification-sinks`: 1.54.1; `ospm`: 1.54.1; `ssh`: 1.54.1; `vaelx-audit`: 1.54.1; `vaelx-auth`: 1.54.1; `vaelx-laravel-config`: 1.54.1; `vaelx-laravel-dbapi`: 1.54.1; `vaelx-laravel-resilience`: 1.54.1; `vaults`: 1.54.1 |
 | `tokio-rustls` | `0.26.6` | `db`: 0.26; `docker`: 0.26 | `db`: 0.26.6; `docker`: 0.26.6; `laravel`: 0.26.6; `notification-sinks`: 0.26.6; `ospm`: 0.26.6; `ssh`: 0.26.6; `vaelx-audit`: 0.26.6; `vaelx-auth`: 0.26.6; `vaelx-laravel-config`: 0.26.6; `vaelx-laravel-dbapi`: 0.26.6; `vaelx-laravel-resilience`: 0.26.6; `vaults`: 0.26.6 |
-| `tokio-util` | `0.7.20` | `db`: 0.7; `docker`: 0.7 | `db`: 0.7.20; `docker`: 0.7.20; `laravel`: 0.7.20; `ospm`: 0.7.20; `ssh`: 0.7.20; `vaelx-audit`: 0.7.20; `vaelx-auth`: 0.7.20; `vaelx-laravel-config`: 0.7.20; `vaelx-laravel-dbapi`: 0.7.20; `vaelx-laravel-resilience`: 0.7.20; `vaults`: 0.7.20 |
+| `tokio-util` | `0.7.20` | `db`: 0.7 | `db`: 0.7.20; `docker`: 0.7.20; `laravel`: 0.7.20; `ospm`: 0.7.20; `ssh`: 0.7.20; `vaelx-audit`: 0.7.20; `vaelx-auth`: 0.7.20; `vaelx-laravel-config`: 0.7.20; `vaelx-laravel-dbapi`: 0.7.20; `vaelx-laravel-resilience`: 0.7.20; `vaults`: 0.7.20 |
 | `toml` | `0.9.8` | `config`: 0.9; `laravel`: 0.9 | `config`: 0.9.12+spec-1.1.0; `laravel`: 0.9.12+spec-1.1.0; `vaelx-laravel-config`: 0.9.12+spec-1.1.0 |
 | `tower` | `0.5.3` | `db`: 0.4; `vaelx-auth`: 0.5 | `db`: 0.4.13, 0.5.3; `laravel`: 0.5.3; `notification-sinks`: 0.5.3; `ospm`: 0.5.3; `ssh`: 0.5.3; `vaelx-audit`: 0.4.13; `vaelx-auth`: 0.5.3; `vaelx-laravel-config`: 0.5.3; `vaelx-laravel-dbapi`: 0.4.13, 0.5.3; `vaelx-laravel-resilience`: 0.5.3; `vaults`: 0.5.3 |
 | `tracing` | `0.1.44` | `db`: 0.1; `notification-sinks`: 0.1; `vaelx-audit`: 0.1; `vaelx-auth`: 0.1; `vaults`: 0.1 | `db`: 0.1.44; `docker`: 0.1.44; `laravel`: 0.1.44; `notification-sinks`: 0.1.44; `ospm`: 0.1.44; `ssh`: 0.1.44; `vaelx-audit`: 0.1.44; `vaelx-auth`: 0.1.44; `vaelx-laravel-config`: 0.1.44; `vaelx-laravel-dbapi`: 0.1.44; `vaelx-laravel-resilience`: 0.1.44; `vaults`: 0.1.44 |

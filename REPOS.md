@@ -10,7 +10,7 @@ Generated from local repository checkouts by [`tools/audit-deps.vts`](tools/audi
 | `args/` | [rs-args](https://github.com/neotales/rs-args) | 1 | `0.1.0` | `0.1.0` | - | Split, join, parse, and build command-line arguments, with no shell evaluation |
 | `config/` | [rs-config](https://github.com/neotales/rs-config) | 2 | `0.0.0-alpha.3` | `0.0.0-alpha.3` | `1.9.2` | Multi-crate workspace containing `neotales-config`, `neotales-config-keepass`. |
 | `db/` | [rs-db](https://github.com/neotales/rs-db) | 25 | `0.0.0-alpha.5`, `0.0.0` | `0.0.0-alpha.5` | `1.9.2` | Multi-crate workspace containing `neotales-dbapi`, `neotales-dbapi-clickhouse`, `neotales-dbapi-d1`, `d1-emulator-worker`, and 22 more. |
-| `docker/` | [rs-docker](https://github.com/neotales/rs-docker) | 5 | `0.0.0-alpha.4` | `0.0.0-alpha.4` | `1.9.2` | Multi-crate workspace containing `neotales-docker-bake`, `neotales-docker-buildkit`, `neotales-docker-compose`, `neotales-docker`, and 1 more. |
+| `docker/` | [rs-docker](https://github.com/neotales/rs-docker) | 5 | `0.1.0` | `0.1.0` | `1.9.2` | Multi-crate workspace containing `neotales-docker-bake`, `neotales-docker-buildkit`, `neotales-docker-compose`, `neotales-docker`, and `neotales-oci-distribution`. |
 | `dotenv/` | [rs-dotenv](https://github.com/neotales/rs-dotenv) | 1 | `0.1.0` | `0.1.0` | - | Parse, edit, and write dotenv documents with no I/O, no interpolation, and no key naming policy |
 | `env/` | [rs-env](https://github.com/neotales/rs-env) | 1 | `0.0.0-alpha.2` | `0.0.0-alpha.2` | - | Environment interpolation, PATH composition, reversible shell diffs, and explicit process-environment access |
 | `exec/` | [rs-exec](https://github.com/neotales/rs-exec) | 3 | `0.0.0-alpha.3` | `0.0.0-alpha.6` | - | Multi-crate workspace containing `neotales-exec`, `neotales-exec-script`, `neotales-run-script`. |
@@ -82,15 +82,15 @@ Generated from local repository checkouts by [`tools/audit-deps.vts`](tools/audi
 | `neotales-tokio-postgres` | `tokio-postgres` | `0.0.0-alpha.5` | [`0.0.0-alpha.5`](https://crates.io/crates/neotales-tokio-postgres) | [docs.rs](https://docs.rs/neotales-tokio-postgres) | A native, asynchronous PostgreSQL client | - |
 | `neotales-tokio-postgres-conformance` | `tokio-postgres/conformance` | `0.0.0` (`publish = false`) | - | - | Runs the unmodified upstream tokio-postgres 0.7.18 tests against the quiet fork. | - |
 
-### [rs-docker](https://github.com/neotales/rs-docker) (`docker/`, branch `dev`, `198e806`)
+### [rs-docker](https://github.com/neotales/rs-docker) (`docker/`, branch `dev`, `c249dc6`; released 2026-12-14, tag `v0.1.0`)
 
 | Crate | Path | Local Version | crates.io | docs.rs | Description | Internal `neotales-*` / `vaelx-*` Deps |
 | --- | --- | --- | --- | --- | --- | --- |
-| `neotales-docker-bake` | `bake` | `0.0.0-alpha.4` | [`0.0.0-alpha.4`](https://crates.io/crates/neotales-docker-bake) | [docs.rs](https://docs.rs/neotales-docker-bake) | Normalized Docker Bake document parsing and target planning | `neotales-dotenv`, `neotales-env`, `neotales-gotmpl`, `neotales-sprig` |
-| `neotales-docker-buildkit` | `buildkit` | `0.0.0-alpha.4` | [`0.0.0-alpha.4`](https://crates.io/crates/neotales-docker-buildkit) | [docs.rs](https://docs.rs/neotales-docker-buildkit) | Explicit BuildKit builder and solve contracts with a fixture adapter | - |
-| `neotales-docker-compose` | `compose` | `0.0.0-alpha.4` | [`0.0.0-alpha.4`](https://crates.io/crates/neotales-docker-compose) | [docs.rs](https://docs.rs/neotales-docker-compose) | Explicit, daemon-free Compose document and resolution primitives | `neotales-dotenv`, `neotales-env`, `neotales-gotmpl`, `neotales-sprig` |
-| `neotales-docker` | `engine` | `0.0.0-alpha.4` | [`0.0.0-alpha.4`](https://crates.io/crates/neotales-docker) | [docs.rs](https://docs.rs/neotales-docker) | Repository-native Docker Engine API client | `neotales-docker-buildkit`, `neotales-ssh` |
-| `neotales-oci-distribution` | `oci` | `0.0.0-alpha.4` | [`0.0.0-alpha.4`](https://crates.io/crates/neotales-oci-distribution) | [docs.rs](https://docs.rs/neotales-oci-distribution) | Transport-neutral OCI Distribution reference parsing, content digests, media-type negotiation and registry credential policy | - |
+| `neotales-docker-bake` | `bake` | `0.1.0` | [`0.1.0`](https://crates.io/crates/neotales-docker-bake) | [docs.rs](https://docs.rs/neotales-docker-bake) | Normalized Docker Bake document parsing and target planning | `neotales-dotenv ^0.1`, `neotales-env ^0.1`, optional `neotales-gotmpl ^0.1`, `neotales-sprig ^0.1` |
+| `neotales-docker-buildkit` | `buildkit` | `0.1.0` | [`0.1.0`](https://crates.io/crates/neotales-docker-buildkit) | [docs.rs](https://docs.rs/neotales-docker-buildkit) | Explicit BuildKit builder and solve contracts with an optional fixture adapter | - |
+| `neotales-docker-compose` | `compose` | `0.1.0` | [`0.1.0`](https://crates.io/crates/neotales-docker-compose) | [docs.rs](https://docs.rs/neotales-docker-compose) | Explicit, daemon-free Compose document, safe-Rust YAML (`saphyr-parser`), planning, and runtime primitives | `neotales-dotenv ^0.1`, `neotales-env ^0.1`, optional `neotales-gotmpl ^0.1`, `neotales-sprig ^0.1` |
+| `neotales-docker` | `engine` | `0.1.0` | [`0.1.0`](https://crates.io/crates/neotales-docker) | [docs.rs](https://docs.rs/neotales-docker) | Repository-native Docker Engine API client (`default = []`: 97 normal pkgs / 1.38 MiB stripped; optional `buildkit`, `context-archive`, `ssh`, `tls`) | Optional `neotales-docker-buildkit =0.1.0`, optional `neotales-ssh ^0.1` (dev: `neotales-x509 ^0.1`) |
+| `neotales-oci-distribution` | `oci` | `0.1.0` | [`0.1.0`](https://crates.io/crates/neotales-oci-distribution) | [docs.rs](https://docs.rs/neotales-oci-distribution) | Transport-neutral OCI Distribution reference parsing, SHA-256/512 content digests, RFC 7231 media-type negotiation, and registry credential policy | - |
 
 ### [rs-dotenv](https://github.com/neotales/rs-dotenv) (`dotenv/`, branch `dev`, `a5f2b12`)
 
