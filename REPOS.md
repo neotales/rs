@@ -21,7 +21,7 @@ Generated from local repository checkouts by [`tools/audit-deps.vts`](tools/audi
 | `ospm/` | [rs-ospm](https://github.com/neotales/rs-ospm) | 9 | `0.0.0-alpha.1`, `0.0.0` | `0.0.0-alpha.2` | `1.9.2` | Multi-crate workspace containing `neotales-ospm-archives`, `neotales-ospm-core`, `neotales-ospm-e2e`, `neotales-ospm-lang-tools`, and 5 more. |
 | `repo-template/` | [rs-repo-template](https://github.com/neotales/rs-repo-template) | 0 | template | n/a | n/a | CI, supply-chain policy, and workflow template copied into neotales Rust repositories. |
 | `retry/` | [rs-retry](https://github.com/neotales/rs-retry) | 3 | `0.0.0-alpha.1` | `0.0.0-alpha.2` | - | Multi-crate workspace containing `neotales-resilience`, `neotales-resilience-http`, `neotales-retry`. |
-| `ssh/` | [rs-ssh](https://github.com/neotales/rs-ssh) | 2 | `0.0.0-alpha.6` | `0.0.0-alpha.6` | `1.9.2` | Multi-crate workspace containing `neotales-ssh`, `neotales-ssh-e2e`. |
+| `ssh/` | [rs-ssh](https://github.com/neotales/rs-ssh) | 2 | `0.1.0` | `0.1.0` | `1.9.2` | Multi-crate workspace containing `neotales-ssh`, `neotales-ssh-e2e`. |
 | `vaelx-audit/` | [rs-vaelx-audit](https://github.com/neotales/rs-vaelx-audit) | 3 | `0.0.0-alpha.3` | `0.0.0-alpha.3` | `1.9.2` | Multi-crate workspace containing `vaelx-audit`, `vaelx-audit-core`, `vaelx-audit-sink-dbapi`. |
 | `vaelx-auth/` | [rs-vaelx-auth](https://github.com/neotales/rs-vaelx-auth) | 12 | `0.0.0-alpha.4` | `0.0.0-alpha.4` | `1.9.2` | Multi-crate workspace containing `vaelx-auth`, `vaelx-auth-core`, `vaelx-auth-oidc`, `vaelx-auth-store-mssql`, and 8 more. |
 | `vaelx-laravel-config/` | [rs-vaelx-laravel-config](https://github.com/neotales/rs-vaelx-laravel-config) | 1 | `0.0.0-alpha.3` | `0.0.0-alpha.3` | `1.9.2` | Layered neotales-config integration and hot reload for Laravel Rust |
@@ -173,12 +173,12 @@ Generated from local repository checkouts by [`tools/audit-deps.vts`](tools/audi
 | `neotales-resilience-http` | `resilience-http` | `0.0.0-alpha.1` | [`0.0.0-alpha.2`](https://crates.io/crates/neotales-resilience-http) | [docs.rs](https://docs.rs/neotales-resilience-http) | HTTP classification and replay checks for neotales-resilience | - |
 | `neotales-retry` | `retry` | `0.0.0-alpha.1` | [`0.0.0-alpha.2`](https://crates.io/crates/neotales-retry) | [docs.rs](https://docs.rs/neotales-retry) | An immutable retry policy with fixed, exponential, and jittered backoff, and no runtime | - |
 
-### [rs-ssh](https://github.com/neotales/rs-ssh) (`ssh/`, branch `dev`, `7f0acc5`)
+### [rs-ssh](https://github.com/neotales/rs-ssh) (`ssh/`, branch `dev`, `591e219`; released 2026-12-13, tag `v0.1.0`)
 
 | Crate | Path | Local Version | crates.io | docs.rs | Description | Internal `neotales-*` / `vaelx-*` Deps |
 | --- | --- | --- | --- | --- | --- | --- |
-| `neotales-ssh` | `.` | `0.0.0-alpha.6` | [`0.0.0-alpha.6`](https://crates.io/crates/neotales-ssh) | [docs.rs](https://docs.rs/neotales-ssh) | SSH-2 wire codec, key exchange, authentication and transport | `neotales-x509` |
-| `neotales-ssh-e2e` | `e2e` | `0.0.0-alpha.6` (`publish = false`) | - | - | - | - |
+| `neotales-ssh` | `.` | `0.1.0` | [`0.1.0`](https://crates.io/crates/neotales-ssh) | [docs.rs](https://docs.rs/neotales-ssh) | SSH-2 wire codec, key exchange, authentication and transport; 79 default / 77 minimal normal packages (0 duplicates); OpenSSH 10.6p2 P-384/PQ interop verified | `neotales-x509 ^0.1` |
+| `neotales-ssh-e2e` | `e2e` | `0.1.0` (`publish = false`) | - | - | - | - |
 
 ### [rs-vaelx-audit](https://github.com/neotales/rs-vaelx-audit) (`vaelx-audit/`, branch `dev`, `30db599`)
 

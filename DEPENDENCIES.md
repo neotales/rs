@@ -76,9 +76,9 @@ Generated from workspace manifests and `Cargo.lock` files by [`tools/audit-deps.
 | `neotales-resilience-http` | `0.0.0-alpha.2` | `notification-sinks`: 0.0.0-alpha.2; `vaelx-laravel-resilience`: 0.0.0-alpha.2 |
 | `neotales-retry` | `0.0.0-alpha.2` | `db`: 0.0.0-alpha.2; `laravel`: 0.0.0-alpha.1; `notification-sinks`: 0.0.0-alpha.2; `retry`: =0.0.0-alpha.1; `vaelx-audit`: 0.0.0-alpha.2; `vaelx-laravel-resilience`: 0.0.0-alpha.2; `vaults`: 0.0.0-alpha.2 |
 | `neotales-sprig` | `0.0.0-alpha.2` | `docker`: 0.0.0-alpha.2; `exec`: 0.0.0-alpha.1; `gotmpl`: path:../sprig; `laravel`: 0.0.0-alpha.1 |
-| `neotales-ssh` | `0.0.0-alpha.6` | `docker`: 0.0.0-alpha.6; `ssh`: path:.. |
+| `neotales-ssh` | `0.1.0` | `docker`: 0.0.0-alpha.6; `ssh`: path:.. |
 | `neotales-tokio-postgres` | `0.0.0-alpha.5` | `db`: =0.0.0-alpha.5, path:.. |
-| `neotales-x509` | `0.0.0-alpha.7` | `age`: 0.0.0-alpha.7; `ssh`: 0.0.0-alpha.7; `vaults`: 0.0.0-alpha.7 |
+| `neotales-x509` | `0.0.0-alpha.7` | `age`: 0.0.0-alpha.7; `ssh`: 0.1; `vaults`: 0.0.0-alpha.7 |
 | `vaelx-audit` | `0.0.0-alpha.3` | `vaelx-audit`: 0.0.0-alpha.3 |
 | `vaelx-audit-core` | `0.0.0-alpha.3` | `vaelx-audit`: 0.0.0-alpha.3 |
 | `vaelx-auth` | `0.0.0-alpha.4` | `vaelx-auth`: 0.0.0-alpha.4 |
