@@ -1,0 +1,272 @@
+import assert from "vael:assert";
+import { readTextFileSync } from "vael:fs";
+import { posix as path } from "vael:path";
+import { test } from "vael:test";
+import { fileURLToPath } from "node:url";
+import {
+  isExactPinSpec,
+  isVersionSuffixedLinks,
+  loadDependencyPolicy,
+  parseDependencyPolicy,
+  parseVersionReq,
+  rangesOverlap,
+  renderDependenciesMd,
+  reqMatchesVersion,
+  runChecks,
+  type DependencyPolicy,
+  type RepoInfo,
+  type SparsePackageInfo,
+} from "./audit-deps.vts";
+
+const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.dirname(TEST_DIR);
+
+function emptyPolicy(): DependencyPolicy {
+  return {
+    ranges: new Map(),
+    securityFloors: new Map(),
+    exactPins: new Map(),
+    public0xLocks: new Map(),
+  };
+}
+
+function makeRepo(
+  dirName: string,
+  opts: {
+    declared?: Record<string, string[]>;
+    runtimeDeclared?: Record<string, string[]>;
+    locked?: Record<string, string[]>;
+    lockDeps?: Record<string, string[]>;
+    crates?: RepoInfo["crates"];
+  } = {},
+): RepoInfo {
+  const declaredDeps = new Map<string, Set<string>>();
+  for (const [k, v] of Object.entries(opts.declared ?? {})) {
+    declaredDeps.set(k, new Set(v));
+  }
+  const runtimeDeclaredDeps = new Map<string, Set<string>>();
+  for (const [k, v] of Object.entries(opts.runtimeDeclared ?? opts.declared ?? {})) {
+    runtimeDeclaredDeps.set(k, new Set(v));
+  }
+  const lockVersions = new Map<string, Set<string>>();
+  for (const [k, v] of Object.entries(opts.locked ?? {})) {
+    lockVersions.set(k, new Set(v));
+  }
+  const lockDeps = new Map<string, Set<string>>();
+  for (const [k, v] of Object.entries(opts.lockDeps ?? {})) {
+    lockDeps.set(k, new Set(v));
+  }
+  return {
+    dirName,
+    repoName: `rs-${dirName}`,
+    githubUrl: `https://github.com/neotales/rs-${dirName}`,
+    branch: "dev",
+    headShort: "abc1234",
+    crates: opts.crates ?? [],
+    zeroizeLockVersions: [],
+    lockVersions,
+    lockDeps,
+    declaredDeps,
+    runtimeDeclaredDeps,
+  };
+}
+
+function makeSparse(opts: {
+  latestAny?: string | null;
+  latestStable?: string | null;
+  links?: Record<string, string>;
+}): SparsePackageInfo {
+  return {
+    latestAny: opts.latestAny ?? null,
+    latestStable: opts.latestStable ?? null,
+    yanked: new Set(),
+    linksByVersion: new Map(Object.entries(opts.links ?? {})),
+  };
+}
+
+test("semver caret and range parsing", () => {
+  const req01 = parseVersionReq("0.1")!;
+  assert.ok(reqMatchesVersion(req01, "0.1.0"));
+  assert.ok(reqMatchesVersion(req01, "0.1.2"));
+  assert.ok(!reqMatchesVersion(req01, "0.2.0"));
+  assert.ok(!reqMatchesVersion(req01, "0.2.0-alpha.1"));
+
+  const alphaReq = parseVersionReq("0.0.0-alpha.2")!;
+  assert.ok(reqMatchesVersion(alphaReq, "0.0.0-alpha.2"));
+  assert.ok(reqMatchesVersion(alphaReq, "0.0.0-alpha.5"));
+  assert.ok(!reqMatchesVersion(alphaReq, "0.1.0"));
+
+  const range = parseVersionReq(">=0.41, <0.45")!;
+  assert.ok(!reqMatchesVersion(range, "0.40.9"));
+  assert.ok(reqMatchesVersion(range, "0.41.0"));
+  assert.ok(reqMatchesVersion(range, "0.44.5"));
+  assert.ok(!reqMatchesVersion(range, "0.45.0"));
+
+  assert.ok(rangesOverlap(range, parseVersionReq("0.43")!));
+  assert.ok(!rangesOverlap(parseVersionReq("0.43")!, parseVersionReq("0.44")!));
+  assert.ok(rangesOverlap(parseVersionReq(">=0.3, <0.5")!, parseVersionReq("0.4")!));
+});
+
+test("internal shorthand caret satisfies newer patch without error", () => {
+  const repo = makeRepo("vaults", {
+    declared: {
+      "neotales-exec": ["0.1"],
+      "neotales-retry": ["0.0.0-alpha.2"],
+    },
+  });
+  const cratesIo = new Map<string, SparsePackageInfo>([
+    ["neotales-exec", makeSparse({ latestAny: "0.1.2", latestStable: "0.1.2" })],
+    ["neotales-retry", makeSparse({ latestAny: "0.1.0", latestStable: "0.1.0" })],
+  ]);
+
+  const [errors, warnings] = runChecks([repo], cratesIo, emptyPolicy(), false);
+  assert.ok(!errors.some((e) => e.includes("neotales-exec")));
+  assert.ok(!warnings.some((w) => w.includes("neotales-exec")));
+  assert.ok(errors.some((e) => e.includes("neotales-retry") && e.includes("internal lag")));
+});
+
+test("range compliance and range cap lag detection", () => {
+  const policy = parseDependencyPolicy(`
+[ranges.rusqlite]
+spec = ">=0.41, <0.45"
+min_version = "0.41.0"
+max_exclusive = "0.45.0"
+reason = "sqlite3 links"
+repos = ["db", "vaults"]
+`);
+  const dbRepo = makeRepo("db", { declared: { rusqlite: [">=0.41, <0.45"] } });
+  const vaultsRepo = makeRepo("vaults", { declared: { rusqlite: ["0.43"] } });
+  const cratesIo = new Map<string, SparsePackageInfo>([
+    ["rusqlite", makeSparse({ latestAny: "0.45.0", latestStable: "0.45.0" })],
+  ]);
+
+  const [errors, warnings] = runChecks([dbRepo, vaultsRepo], cratesIo, policy, false);
+  assert.strictEquals(errors.length, 0);
+  assert.ok(
+    warnings.some((w) => w === "range cap lag: rusqlite cap <0.45.0, crates.io has 0.45.0 — test and widen"),
+  );
+  assert.ok(warnings.some((w) => w.includes("range compliance: vaults declares rusqlite '0.43'")));
+});
+
+test("security floor check flags declared specs below min_version", () => {
+  const policy = parseDependencyPolicy(`
+[security_floors.lettre]
+min_version = "0.11.26"
+advisory = "RUSTSEC-2026-0665..0669"
+reason = "SMTP CVEs"
+`);
+  const badRepo = makeRepo("notification-sinks", { declared: { lettre: ["0.11.25"] } });
+  const goodRepo = makeRepo("ok-repo", { declared: { lettre: ["0.11.26"] } });
+
+  const [errors, warnings] = runChecks([badRepo, goodRepo], new Map(), policy, false);
+  assert.strictEquals(errors.length, 0);
+  assert.strictEquals(warnings.length, 1);
+  assert.ok(warnings[0]!.includes("notification-sinks"));
+  assert.ok(warnings[0]!.includes("0.11.25"));
+  assert.ok(warnings[0]!.includes("0.11.26"));
+  assert.ok(warnings[0]!.includes("RUSTSEC-2026-0665..0669"));
+
+  const [strictErrors] = runChecks([badRepo], new Map(), policy, true);
+  assert.strictEquals(strictErrors.length, 1);
+});
+
+test("unauthorized external exact = pin detection", () => {
+  assert.ok(isExactPinSpec("=0.28.0"));
+  assert.ok(!isExactPinSpec(">=0.41, <0.45"));
+
+  const policy = parseDependencyPolicy(`
+[exact_pins.sntrup-kem]
+spec = "=0.1.0-rc.0"
+repos = ["ssh"]
+reason = "Unstabilized RC"
+`);
+  const sshRepo = makeRepo("ssh", { declared: { "sntrup-kem": ["=0.1.0-rc.0"] } });
+  const authRepo = makeRepo("vaelx-auth", { declared: { testcontainers: ["=0.28.0"] } });
+  const otherRepo = makeRepo("docker", { declared: { "sntrup-kem": ["=0.1.0-rc.0"] } });
+
+  const [errors] = runChecks([sshRepo, authRepo, otherRepo], new Map(), policy, false);
+  assert.strictEquals(errors.length, 2);
+  assert.ok(errors.some((e) => e.includes("unauthorized external exact pin: vaelx-auth declares testcontainers '=0.28.0'")));
+  assert.ok(errors.some((e) => e.includes("unauthorized external exact pin: docker declares sntrup-kem '=0.1.0-rc.0'")));
+});
+
+test("native links unversioned conflict vs overlapping range vs version-suffixed", () => {
+  assert.ok(!isVersionSuffixedLinks("sqlite3", "0.41.0"));
+  assert.ok(isVersionSuffixedLinks("ring_core_0_17_14_", "0.17.14"));
+  assert.ok(isVersionSuffixedLinks("aws_lc_0_48_0", "0.48.0"));
+
+  const cratesIo = new Map<string, SparsePackageInfo>([
+    ["libsqlite3-sys", makeSparse({ links: { "0.40.0": "sqlite3", "0.41.0": "sqlite3" } })],
+    ["aws-lc-sys", makeSparse({ links: { "0.47.0": "aws_lc_0_47_0", "0.48.0": "aws_lc_0_48_0" } })],
+    ["wasm-bindgen", makeSparse({ links: { "0.2.39": "wasm_bindgen" } })],
+    ["wasm-bindgen-shared", makeSparse({ links: { "0.2.130": "wasm_bindgen" } })],
+  ]);
+
+  // Overlapping declared rusqlite ranges => WARN, not ERROR
+  const dbOverlap = makeRepo("db", {
+    declared: { rusqlite: [">=0.41, <0.45"] },
+    locked: {
+      "libsqlite3-sys": ["0.41.0"],
+      rusqlite: ["0.44.0"],
+      "wasm-bindgen": ["0.2.130"],
+      "wasm-bindgen-shared": ["0.2.130"],
+    },
+    lockDeps: { rusqlite: ["libsqlite3-sys"] },
+  });
+  const vaultsOverlap = makeRepo("vaults", {
+    declared: { rusqlite: [">=0.41, <0.45"] },
+    locked: { "libsqlite3-sys": ["0.40.0"], rusqlite: ["0.43.0"] },
+    lockDeps: { rusqlite: ["libsqlite3-sys"] },
+  });
+  const [overlapErrors, overlapWarnings] = runChecks([dbOverlap, vaultsOverlap], cratesIo, emptyPolicy(), false);
+  assert.ok(!overlapErrors.some((e) => e.includes("native links")));
+  assert.ok(overlapWarnings.some((w) => w.includes("native links lock mismatch (sqlite3)")));
+
+  // Disjoint or unshared declared requirements + version-suffixed aws-lc-sys ignored
+  const auditRepo = makeRepo("vaelx-audit", {
+    declared: { "neotales-dbapi-sqlite": ["0.1.0"] },
+    locked: { "libsqlite3-sys": ["0.40.0"], "aws-lc-sys": ["0.47.0"] },
+  });
+  const dbRepo = makeRepo("db", {
+    declared: { rusqlite: [">=0.41, <0.45"] },
+    locked: { "libsqlite3-sys": ["0.41.0"], "aws-lc-sys": ["0.48.0"] },
+  });
+  const [conflictErrors] = runChecks([dbRepo, auditRepo], cratesIo, emptyPolicy(), false);
+  assert.ok(conflictErrors.some((e) => e.includes("native links conflict (sqlite3)")));
+  assert.ok(!conflictErrors.some((e) => e.includes("aws-lc-sys")));
+});
+
+test("loads repo DEPENDENCY-POLICY.toml and renders new DEPENDENCIES.md sections", () => {
+  const policy = loadDependencyPolicy(REPO_ROOT);
+  assert.strictEquals(policy.ranges.size, 5);
+  assert.strictEquals(policy.securityFloors.size, 15);
+  assert.strictEquals(policy.exactPins.size, 3);
+  assert.strictEquals(policy.public0xLocks.size, 7);
+
+  assert.strictEquals(policy.ranges.get("rusqlite")?.spec, ">=0.41, <0.45");
+  assert.strictEquals(policy.securityFloors.get("lettre")?.minVersion, "0.11.26");
+  assert.strictEquals(policy.exactPins.get("wasm-bindgen")?.spec, "=0.2.130");
+  assert.strictEquals(policy.public0xLocks.get("axum")?.version, "0.8");
+
+  // Ensure raw TOML text parses cleanly as well
+  const raw = readTextFileSync(path.join(REPO_ROOT, "DEPENDENCY-POLICY.toml"));
+  assert.ok(raw.includes("[ranges.rusqlite]"));
+
+  const md = renderDependenciesMd(
+    [
+      makeRepo("db", {
+        declared: { rusqlite: [">=0.41, <0.45"] },
+        locked: { "libsqlite3-sys": ["0.41.0"] },
+      }),
+    ],
+    new Map([
+      ["rusqlite", makeSparse({ latestStable: "0.44.0" })],
+      ["libsqlite3-sys", makeSparse({ links: { "0.41.0": "sqlite3" } })],
+    ]),
+    policy,
+  );
+  assert.ok(md.includes("## Tracked Bounded Ranges (0.x)"));
+  assert.ok(md.includes("## Native links Crates"));
+  assert.ok(md.includes("## Security and Soundness Floors"));
+  assert.ok(md.includes("## Allowed External Exact Pins (=) and Public-API 0.x Locks"));
+});

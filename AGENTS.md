@@ -70,6 +70,21 @@ workspace.
 Do not treat `0.0.0` as the compatibility milestone: in Cargo semver, `^0.0.0` only matches
 `0.0.0` (not `0.0.1`). Standard Cargo patch compatibility starts at `0.1.0`.
 
+## Dependencies, ranges, and pins
+
+Central dependency ranges, native `links` constraints, security/soundness floors, exact-pin
+allowlists, and public-API `0.x` locks are tracked in `DEPENDENCY-POLICY.toml` and enforced by
+`vjs tools/audit-deps.vts`:
+
+- Use bounded multi-`0.x` ranges (`>=min, <next`) for `links` crates and verified compatible `0.x`
+  crates (never speculative `<1.0`, never bare `*`).
+- Keep verified security and soundness caret floors (`DEPENDENCY-POLICY.toml` `[security_floors]`);
+  relax arbitrary non-security patch floors.
+- Do not add external `=` pins unless explicitly allowlisted in `DEPENDENCY-POLICY.toml`
+  `[exact_pins]` (workspace-internal lockstep siblings are automatically allowed).
+- Run `AUDIT_CHECK=1 vjs tools/audit-deps.vts` (and `AUDIT_WRITE_DOCS=1 vjs tools/audit-deps.vts`
+  after releases) from `neotales/rs` to track all repos centrally.
+
 ## Git push
 
 `SSH_AUTH_SOCK` is unset in agent sessions. Set it before `git push` or `git fetch`:

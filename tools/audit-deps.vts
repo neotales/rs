@@ -1,6 +1,7 @@
 #!/usr/bin/env vjs
-// Audit neotales/vaelx Rust repositories, regenerate REPOS.md / DEPENDENCIES.md,
-// and check zeroize, internal dependency lag, external drift, and yanked crates.
+// Audit neotales/vaelx Rust repositories, enforce DEPENDENCY-POLICY.toml,
+// regenerate REPOS.md / DEPENDENCIES.md, and check native `links`, bounded
+// 0.x ranges, security floors, exact pins, internal dependency lag, and drift.
 
 import { execSync } from "vael:exec";
 import { fetch } from "vael:fetch";
@@ -18,7 +19,7 @@ const DEFAULT_BRANCH = "dev";
 const USER_AGENT = "neotales-rs-audit (https://github.com/neotales/rs)";
 const FETCH_CONCURRENCY = 16;
 
-interface CrateInfo {
+export interface CrateInfo {
   readonly repoDir: string;
   readonly repoName: string;
   readonly name: string;
@@ -30,7 +31,7 @@ interface CrateInfo {
   readonly neotalesDeps: string[];
 }
 
-interface RepoInfo {
+export interface RepoInfo {
   readonly dirName: string;
   readonly repoName: string;
   readonly githubUrl: string;
@@ -39,23 +40,82 @@ interface RepoInfo {
   readonly crates: CrateInfo[];
   readonly zeroizeLockVersions: string[];
   readonly lockVersions: Map<string, Set<string>>;
+  readonly lockDeps: Map<string, Set<string>>;
   readonly declaredDeps: Map<string, Set<string>>;
+  readonly runtimeDeclaredDeps: Map<string, Set<string>>;
 }
 
-interface SparsePackageInfo {
+export interface SparsePackageInfo {
   readonly latestAny: string | null;
   readonly latestStable: string | null;
   readonly yanked: Set<string>;
+  readonly linksByVersion: Map<string, string>;
 }
 
-interface ParsedSemver {
+export interface ParsedSemver {
   readonly major: number;
   readonly minor: number;
   readonly patch: number;
   readonly pre: string[];
 }
 
-function isInternalCrate(name: string): boolean {
+export interface Bound {
+  readonly version: string;
+  readonly inclusive: boolean;
+}
+
+export interface VersionReq {
+  readonly raw: string;
+  readonly lower: Bound | null;
+  readonly upper: Bound | null;
+  readonly prereleaseMatchers: readonly ParsedSemver[];
+}
+
+export interface RangePolicyEntry {
+  readonly crate: string;
+  readonly spec: string;
+  readonly minVersion: string;
+  readonly maxExclusive: string;
+  readonly reason: string;
+  readonly repos: string[];
+}
+
+export interface SecurityFloorEntry {
+  readonly crate: string;
+  readonly minVersion: string;
+  readonly advisory: string;
+  readonly reason: string;
+}
+
+export interface ExactPinEntry {
+  readonly crate: string;
+  readonly spec: string;
+  readonly repos: string[];
+  readonly reason: string;
+}
+
+export interface Public0xLockEntry {
+  readonly crate: string;
+  readonly version: string;
+  readonly repos: string[];
+  readonly symbols: string;
+}
+
+export interface DependencyPolicy {
+  readonly ranges: Map<string, RangePolicyEntry>;
+  readonly securityFloors: Map<string, SecurityFloorEntry>;
+  readonly exactPins: Map<string, ExactPinEntry>;
+  readonly public0xLocks: Map<string, Public0xLockEntry>;
+}
+
+export interface LinksObservation {
+  readonly crate: string;
+  readonly linksValue: string;
+  readonly versionSuffixed: boolean;
+  readonly repoVersions: Map<string, string[]>;
+}
+
+export function isInternalCrate(name: string): boolean {
   return name.startsWith("neotales-") || name.startsWith("vaelx-");
 }
 
@@ -70,7 +130,18 @@ function asString(value: unknown): string | null {
   return typeof value === "string" ? value : null;
 }
 
-function parseSemver(version: string): ParsedSemver | null {
+function asStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const item of value) {
+    if (typeof item === "string") {
+      out.push(item);
+    }
+  }
+  return out;
+}
+
+export function parseSemver(version: string): ParsedSemver | null {
   const withoutBuild = version.split("+")[0] ?? version;
   const match = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(withoutBuild);
   if (!match) {
@@ -84,7 +155,7 @@ function parseSemver(version: string): ParsedSemver | null {
   };
 }
 
-function compareSemver(a: string, b: string): number {
+export function compareSemver(a: string, b: string): number {
   const pa = parseSemver(a);
   const pb = parseSemver(b);
   if (!pa && !pb) {
@@ -123,20 +194,311 @@ function compareSemver(a: string, b: string): number {
   return 0;
 }
 
-function sameMajorMinorPatch(a: string, b: string): boolean {
-  const pa = parseSemver(a);
-  const pb = parseSemver(b);
+export function sortSemver(versions: Iterable<string>): string[] {
+  return [...versions].sort(compareSemver);
+}
+
+function tightenLower(current: Bound | null, candidate: Bound): Bound {
+  if (!current) return candidate;
+  const cmp = compareSemver(candidate.version, current.version);
+  if (cmp > 0) return candidate;
+  if (cmp === 0 && current.inclusive && !candidate.inclusive) return candidate;
+  return current;
+}
+
+function tightenUpper(current: Bound | null, candidate: Bound): Bound {
+  if (!current) return candidate;
+  const cmp = compareSemver(candidate.version, current.version);
+  if (cmp < 0) return candidate;
+  if (cmp === 0 && current.inclusive && !candidate.inclusive) return candidate;
+  return current;
+}
+
+function boundsNonEmpty(lower: Bound | null, upper: Bound | null): boolean {
+  if (!lower || !upper) return true;
+  const cmp = compareSemver(lower.version, upper.version);
+  if (cmp < 0) return true;
+  if (cmp > 0) return false;
+  return lower.inclusive && upper.inclusive;
+}
+
+interface ParsedPartialVersion {
+  readonly major: number;
+  readonly minor: number | null;
+  readonly patch: number | null;
+  readonly pre: string | null;
+}
+
+function parsePartialVersion(text: string): ParsedPartialVersion | null {
+  const withoutBuild = text.trim().split("+")[0] ?? "";
+  const match = /^(\d+)(?:\.(\d+)(?:\.(\d+)(?:-([0-9A-Za-z.-]+))?)?)?$/.exec(withoutBuild);
+  if (!match) return null;
+  return {
+    major: Number(match[1]),
+    minor: match[2] !== undefined ? Number(match[2]) : null,
+    patch: match[3] !== undefined ? Number(match[3]) : null,
+    pre: match[4] ?? null,
+  };
+}
+
+function formatFullVersion(major: number, minor: number, patch: number, pre: string | null = null): string {
+  return pre ? `${major}.${minor}.${patch}-${pre}` : `${major}.${minor}.${patch}`;
+}
+
+export function isNonCheckableSpec(spec: string): boolean {
+  const clean = spec.replace(" (workspace)", "").trim();
   return (
-    pa !== null &&
-    pb !== null &&
-    pa.major === pb.major &&
-    pa.minor === pb.minor &&
-    pa.patch === pb.patch
+    clean.length === 0 ||
+    clean.startsWith("path:") ||
+    clean.startsWith("git:") ||
+    clean === "workspace" ||
+    clean === "unspecified"
   );
 }
 
-function sortSemver(versions: Iterable<string>): string[] {
-  return [...versions].sort(compareSemver);
+export function isExactPinSpec(spec: string): boolean {
+  const clean = spec.replace(" (workspace)", "").trim();
+  if (isNonCheckableSpec(clean)) return false;
+  return clean
+    .split(",")
+    .map((p) => p.trim())
+    .some((p) => p.startsWith("="));
+}
+
+export function parseVersionReq(raw: string): VersionReq | null {
+  const clean = raw.replace(" (workspace)", "").trim();
+  if (isNonCheckableSpec(clean)) return null;
+
+  let lower: Bound | null = null;
+  let upper: Bound | null = null;
+  const prereleaseMatchers: ParsedSemver[] = [];
+
+  for (const partRaw of clean.split(",")) {
+    const part = partRaw.trim();
+    if (!part || part === "*") {
+      continue;
+    }
+
+    const wildcardMatch = /^(\d+)(?:\.(\d+))?\.\*$/.exec(part);
+    if (wildcardMatch) {
+      const major = Number(wildcardMatch[1]);
+      if (wildcardMatch[2] !== undefined) {
+        const minor = Number(wildcardMatch[2]);
+        lower = tightenLower(lower, { version: formatFullVersion(major, minor, 0), inclusive: true });
+        upper = tightenUpper(upper, { version: formatFullVersion(major, minor + 1, 0), inclusive: false });
+      } else {
+        lower = tightenLower(lower, { version: formatFullVersion(major, 0, 0), inclusive: true });
+        upper = tightenUpper(upper, { version: formatFullVersion(major + 1, 0, 0), inclusive: false });
+      }
+      continue;
+    }
+
+    const opMatch = /^(>=|<=|>|<|=|\^|~)?\s*(.+)$/.exec(part);
+    if (!opMatch) return null;
+    const op = opMatch[1] ?? "^";
+    const ver = parsePartialVersion(opMatch[2]!);
+    if (!ver) return null;
+
+    const fullVer = formatFullVersion(ver.major, ver.minor ?? 0, ver.patch ?? 0, ver.pre);
+    if (ver.pre) {
+      const parsedPre = parseSemver(fullVer);
+      if (parsedPre) prereleaseMatchers.push(parsedPre);
+    }
+
+    if (op === "^") {
+      lower = tightenLower(lower, { version: fullVer, inclusive: true });
+      if (ver.major > 0 || ver.minor === null) {
+        upper = tightenUpper(upper, { version: formatFullVersion(ver.major + 1, 0, 0), inclusive: false });
+      } else if (ver.minor > 0 || ver.patch === null) {
+        upper = tightenUpper(upper, { version: formatFullVersion(0, ver.minor + 1, 0), inclusive: false });
+      } else {
+        upper = tightenUpper(upper, { version: formatFullVersion(0, 0, ver.patch + 1), inclusive: false });
+      }
+    } else if (op === "~") {
+      lower = tightenLower(lower, { version: fullVer, inclusive: true });
+      if (ver.minor === null) {
+        upper = tightenUpper(upper, { version: formatFullVersion(ver.major + 1, 0, 0), inclusive: false });
+      } else {
+        upper = tightenUpper(upper, { version: formatFullVersion(ver.major, ver.minor + 1, 0), inclusive: false });
+      }
+    } else if (op === "=") {
+      lower = tightenLower(lower, { version: fullVer, inclusive: true });
+      if (ver.minor === null) {
+        upper = tightenUpper(upper, { version: formatFullVersion(ver.major + 1, 0, 0), inclusive: false });
+      } else if (ver.patch === null) {
+        upper = tightenUpper(upper, { version: formatFullVersion(ver.major, ver.minor + 1, 0), inclusive: false });
+      } else {
+        upper = tightenUpper(upper, { version: fullVer, inclusive: true });
+      }
+    } else if (op === ">=") {
+      lower = tightenLower(lower, { version: fullVer, inclusive: true });
+    } else if (op === ">") {
+      if (ver.minor === null) {
+        lower = tightenLower(lower, { version: formatFullVersion(ver.major + 1, 0, 0), inclusive: true });
+      } else if (ver.patch === null) {
+        lower = tightenLower(lower, { version: formatFullVersion(ver.major, ver.minor + 1, 0), inclusive: true });
+      } else {
+        lower = tightenLower(lower, { version: fullVer, inclusive: false });
+      }
+    } else if (op === "<") {
+      upper = tightenUpper(upper, { version: fullVer, inclusive: false });
+    } else if (op === "<=") {
+      if (ver.minor === null) {
+        upper = tightenUpper(upper, { version: formatFullVersion(ver.major + 1, 0, 0), inclusive: false });
+      } else if (ver.patch === null) {
+        upper = tightenUpper(upper, { version: formatFullVersion(ver.major, ver.minor + 1, 0), inclusive: false });
+      } else {
+        upper = tightenUpper(upper, { version: fullVer, inclusive: true });
+      }
+    }
+  }
+
+  return { raw: clean, lower, upper, prereleaseMatchers };
+}
+
+export function reqMatchesVersion(req: VersionReq, version: string): boolean {
+  const sv = parseSemver(version);
+  if (!sv) return false;
+
+  if (sv.pre.length > 0) {
+    const hasMatchingPre = req.prereleaseMatchers.some(
+      (p) => p.major === sv.major && p.minor === sv.minor && p.patch === sv.patch,
+    );
+    if (!hasMatchingPre) {
+      return false;
+    }
+  }
+
+  if (req.lower) {
+    const cmp = compareSemver(version, req.lower.version);
+    if (req.lower.inclusive ? cmp < 0 : cmp <= 0) return false;
+  }
+  if (req.upper) {
+    const cmp = compareSemver(version, req.upper.version);
+    if (req.upper.inclusive ? cmp > 0 : cmp >= 0) return false;
+  }
+  return true;
+}
+
+export function rangesOverlap(a: VersionReq, b: VersionReq): boolean {
+  let lower: Bound | null = a.lower;
+  if (b.lower) lower = tightenLower(lower, b.lower);
+  let upper: Bound | null = a.upper;
+  if (b.upper) upper = tightenUpper(upper, b.upper);
+  return boundsNonEmpty(lower, upper);
+}
+
+export function reqMinVersion(req: VersionReq): string {
+  return req.lower ? req.lower.version : "0.0.0";
+}
+
+export function semverCompatKey(version: string): string {
+  const sv = parseSemver(version);
+  if (!sv) return version;
+  if (sv.major > 0) return `${sv.major}`;
+  if (sv.minor > 0) return `0.${sv.minor}`;
+  return `0.0.${sv.patch}${sv.pre.length > 0 ? `-${sv.pre.join(".")}` : ""}`;
+}
+
+export function areVersionsCompat(a: string, b: string): boolean {
+  return semverCompatKey(a) === semverCompatKey(b);
+}
+
+export function isVersionSuffixedLinks(
+  linksValue: string,
+  version: string,
+  allLinksValues?: Iterable<string>,
+): boolean {
+  if (allLinksValues) {
+    const distinct = new Set(allLinksValues);
+    if (distinct.size > 1) return true;
+  }
+  const sv = parseSemver(version);
+  if (!sv) return false;
+  const sep = "[_.-]";
+  const mmPattern = new RegExp(`(^|[^0-9])${sv.major}${sep}${sv.minor}(${sep}${sv.patch})?([^0-9]|$)`);
+  return mmPattern.test(linksValue);
+}
+
+export function parseDependencyPolicy(tomlText: string): DependencyPolicy {
+  const parsed = parseToml(tomlText);
+  const ranges = new Map<string, RangePolicyEntry>();
+  const securityFloors = new Map<string, SecurityFloorEntry>();
+  const exactPins = new Map<string, ExactPinEntry>();
+  const public0xLocks = new Map<string, Public0xLockEntry>();
+
+  const rangesTbl = asTable(parsed.ranges);
+  if (rangesTbl) {
+    for (const [crate, rawVal] of Object.entries(rangesTbl)) {
+      const tbl = asTable(rawVal);
+      if (!tbl) continue;
+      const spec = asString(tbl.spec);
+      const minVersion = asString(tbl.min_version);
+      const maxExclusive = asString(tbl.max_exclusive);
+      const reason = asString(tbl.reason) ?? "";
+      const repos = asStringArray(tbl.repos);
+      if (spec && minVersion && maxExclusive) {
+        ranges.set(crate, { crate, spec, minVersion, maxExclusive, reason, repos });
+      }
+    }
+  }
+
+  const floorsTbl = asTable(parsed.security_floors);
+  if (floorsTbl) {
+    for (const [crate, rawVal] of Object.entries(floorsTbl)) {
+      const tbl = asTable(rawVal);
+      if (!tbl) continue;
+      const minVersion = asString(tbl.min_version);
+      const advisory = asString(tbl.advisory) ?? "";
+      const reason = asString(tbl.reason) ?? "";
+      if (minVersion) {
+        securityFloors.set(crate, { crate, minVersion, advisory, reason });
+      }
+    }
+  }
+
+  const pinsTbl = asTable(parsed.exact_pins);
+  if (pinsTbl) {
+    for (const [crate, rawVal] of Object.entries(pinsTbl)) {
+      const tbl = asTable(rawVal);
+      if (!tbl) continue;
+      const spec = asString(tbl.spec);
+      const repos = asStringArray(tbl.repos);
+      const reason = asString(tbl.reason) ?? "";
+      if (spec) {
+        exactPins.set(crate, { crate, spec, repos, reason });
+      }
+    }
+  }
+
+  const locksTbl = asTable(parsed.public_0x_locks);
+  if (locksTbl) {
+    for (const [crate, rawVal] of Object.entries(locksTbl)) {
+      const tbl = asTable(rawVal);
+      if (!tbl) continue;
+      const version = asString(tbl.version);
+      const repos = asStringArray(tbl.repos);
+      const symbols = asString(tbl.symbols) ?? "";
+      if (version) {
+        public0xLocks.set(crate, { crate, version, repos, symbols });
+      }
+    }
+  }
+
+  return { ranges, securityFloors, exactPins, public0xLocks };
+}
+
+export function loadDependencyPolicy(rootDir = ROOT): DependencyPolicy {
+  const policyPath = path.join(rootDir, "DEPENDENCY-POLICY.toml");
+  if (!isfileSync(policyPath)) {
+    return {
+      ranges: new Map(),
+      securityFloors: new Map(),
+      exactPins: new Map(),
+      public0xLocks: new Map(),
+    };
+  }
+  return parseDependencyPolicy(readTextFileSync(policyPath));
 }
 
 function sparseIndexPath(pkg: string): string {
@@ -150,6 +512,7 @@ function sparseIndexPath(pkg: string): string {
 async function fetchSparseCrateInfo(pkg: string): Promise<SparsePackageInfo> {
   const url = `https://index.crates.io/${sparseIndexPath(pkg)}`;
   const yanked = new Set<string>();
+  const linksByVersion = new Map<string, string>();
   let latestAny: string | null = null;
   let latestStable: string | null = null;
 
@@ -159,19 +522,22 @@ async function fetchSparseCrateInfo(pkg: string): Promise<SparsePackageInfo> {
       timeoutMs: 15_000,
     });
     if (!resp.ok) {
-      return { latestAny, latestStable, yanked };
+      return { latestAny, latestStable, yanked, linksByVersion };
     }
     const text = await resp.text();
     for (const rawLine of text.split(/\r?\n/)) {
       const line = rawLine.trim();
       if (!line) continue;
-      let entry: { vers?: unknown; yanked?: unknown };
+      let entry: { vers?: unknown; yanked?: unknown; links?: unknown };
       try {
-        entry = JSON.parse(line) as { vers?: unknown; yanked?: unknown };
+        entry = JSON.parse(line) as { vers?: unknown; yanked?: unknown; links?: unknown };
       } catch {
         continue;
       }
       if (typeof entry.vers !== "string") continue;
+      if (typeof entry.links === "string" && entry.links.length > 0) {
+        linksByVersion.set(entry.vers, entry.links);
+      }
       if (entry.yanked === true) {
         yanked.add(entry.vers);
         continue;
@@ -187,10 +553,10 @@ async function fetchSparseCrateInfo(pkg: string): Promise<SparsePackageInfo> {
       }
     }
   } catch {
-    return { latestAny: null, latestStable: null, yanked };
+    return { latestAny: null, latestStable: null, yanked, linksByVersion };
   }
 
-  return { latestAny, latestStable, yanked };
+  return { latestAny, latestStable, yanked, linksByVersion };
 }
 
 async function fetchAllCratesIo(packages: string[]): Promise<Map<string, SparsePackageInfo>> {
@@ -218,6 +584,68 @@ async function fetchAllCratesIo(packages: string[]): Promise<Map<string, SparseP
   }
   await Promise.all(workers);
   return results;
+}
+
+function loadOfflineCargoLinks(reposDir: string, repos: RepoInfo[]): Map<string, SparsePackageInfo> {
+  const merged = new Map<string, Map<string, string>>();
+  for (const r of repos) {
+    const repoDir = path.join(reposDir, r.dirName);
+    const manifestPath = path.join(repoDir, "Cargo.toml");
+    const lockPath = path.join(repoDir, "Cargo.lock");
+    if (!isfileSync(manifestPath) || !isfileSync(lockPath)) continue;
+    try {
+      const output = execSync(
+        ["cargo", "metadata", "--manifest-path", manifestPath, "--format-version", "1", "--locked", "--offline"],
+        { stdout: "piped", stderr: "piped" },
+      );
+      if (!output.success) continue;
+      const meta = JSON.parse(output.text()) as {
+        packages?: Array<{ name?: unknown; version?: unknown; links?: unknown }>;
+      };
+      for (const pkg of meta.packages ?? []) {
+        if (
+          typeof pkg.name === "string" &&
+          typeof pkg.version === "string" &&
+          typeof pkg.links === "string" &&
+          pkg.links.length > 0
+        ) {
+          let map = merged.get(pkg.name);
+          if (!map) {
+            map = new Map<string, string>();
+            merged.set(pkg.name, map);
+          }
+          map.set(pkg.version, pkg.links);
+        }
+      }
+    } catch {
+      continue;
+    }
+  }
+
+  const out = new Map<string, SparsePackageInfo>();
+  for (const [pkg, linksByVersion] of merged.entries()) {
+    const distinct = new Set(linksByVersion.values());
+    if (distinct.size === 1) {
+      const onlyLinks = [...distinct][0]!;
+      const sampleVer = [...linksByVersion.keys()][0]!;
+      if (!isVersionSuffixedLinks(onlyLinks, sampleVer)) {
+        for (const r of repos) {
+          for (const v of r.lockVersions.get(pkg) ?? []) {
+            if (!linksByVersion.has(v)) {
+              linksByVersion.set(v, onlyLinks);
+            }
+          }
+        }
+      }
+    }
+    out.set(pkg, {
+      latestAny: null,
+      latestStable: null,
+      yanked: new Set(),
+      linksByVersion,
+    });
+  }
+  return out;
 }
 
 function runGit(repoDir: string, args: string[]): string {
@@ -303,26 +731,34 @@ function extractDepSpec(rawSpec: TomlValue, workspaceInherited: TomlValue | unde
   return tbl.workspace === true ? "workspace" : "unspecified";
 }
 
+function addDepToMap(target: Map<string, Set<string>>, pkgName: string, specText: string): void {
+  let set = target.get(pkgName);
+  if (!set) {
+    set = new Set<string>();
+    target.set(pkgName, set);
+  }
+  set.add(specText);
+}
+
 function recordDepTable(
   depTable: TomlTable | null,
   wsDeps: TomlTable,
   declaredDeps: Map<string, Set<string>>,
+  runtimeDeclaredDeps: Map<string, Set<string>>,
   crateInternalDeps: Set<string>,
-  includeInternal: boolean,
+  isRuntime: boolean,
 ): void {
   if (!depTable) return;
   for (const [depKey, rawSpec] of Object.entries(depTable)) {
     const specTable = asTable(rawSpec);
     const pkgName = asString(specTable?.package) ?? depKey;
     const specText = extractDepSpec(rawSpec, wsDeps[depKey]);
-    let set = declaredDeps.get(pkgName);
-    if (!set) {
-      set = new Set<string>();
-      declaredDeps.set(pkgName, set);
-    }
-    set.add(specText);
-    if (includeInternal && isInternalCrate(pkgName)) {
-      crateInternalDeps.add(pkgName);
+    addDepToMap(declaredDeps, pkgName, specText);
+    if (isRuntime) {
+      addDepToMap(runtimeDeclaredDeps, pkgName, specText);
+      if (isInternalCrate(pkgName)) {
+        crateInternalDeps.add(pkgName);
+      }
     }
   }
 }
@@ -331,20 +767,49 @@ function recordSectionDeps(
   manifest: TomlTable,
   wsDeps: TomlTable,
   declaredDeps: Map<string, Set<string>>,
+  runtimeDeclaredDeps: Map<string, Set<string>>,
   crateInternalDeps: Set<string>,
 ): void {
-  recordDepTable(asTable(manifest.dependencies), wsDeps, declaredDeps, crateInternalDeps, true);
+  recordDepTable(
+    asTable(manifest.dependencies),
+    wsDeps,
+    declaredDeps,
+    runtimeDeclaredDeps,
+    crateInternalDeps,
+    true,
+  );
   for (const section of ["dev-dependencies", "build-dependencies"]) {
-    recordDepTable(asTable(manifest[section]), wsDeps, declaredDeps, crateInternalDeps, false);
+    recordDepTable(
+      asTable(manifest[section]),
+      wsDeps,
+      declaredDeps,
+      runtimeDeclaredDeps,
+      crateInternalDeps,
+      false,
+    );
   }
   const targets = asTable(manifest.target);
   if (targets) {
     for (const targetCfg of Object.values(targets)) {
       const targetTable = asTable(targetCfg);
       if (!targetTable) continue;
-      recordDepTable(asTable(targetTable.dependencies), wsDeps, declaredDeps, crateInternalDeps, true);
+      recordDepTable(
+        asTable(targetTable.dependencies),
+        wsDeps,
+        declaredDeps,
+        runtimeDeclaredDeps,
+        crateInternalDeps,
+        true,
+      );
       for (const section of ["dev-dependencies", "build-dependencies"]) {
-        recordDepTable(asTable(targetTable[section]), wsDeps, declaredDeps, crateInternalDeps, false);
+        recordDepTable(
+          asTable(targetTable[section]),
+          wsDeps,
+          declaredDeps,
+          runtimeDeclaredDeps,
+          crateInternalDeps,
+          false,
+        );
       }
     }
   }
@@ -369,6 +834,7 @@ function loadRepoInfo(repoDir: string, dirName: string): RepoInfo {
   const [githubUrl, repoName] = githubHttpsUrl(remoteUrl, dirName);
 
   const declaredDeps = new Map<string, Set<string>>();
+  const runtimeDeclaredDeps = new Map<string, Set<string>>();
   let wsPkg: TomlTable = {};
   let wsDeps: TomlTable = {};
 
@@ -383,12 +849,7 @@ function loadRepoInfo(repoDir: string, dirName: string): RepoInfo {
       const specTable = asTable(rawSpec);
       const pkgName = asString(specTable?.package) ?? depKey;
       const specText = extractDepSpec(rawSpec, undefined);
-      let set = declaredDeps.get(pkgName);
-      if (!set) {
-        set = new Set<string>();
-        declaredDeps.set(pkgName, set);
-      }
-      set.add(specText);
+      addDepToMap(declaredDeps, pkgName, specText);
     }
   }
 
@@ -408,7 +869,7 @@ function loadRepoInfo(repoDir: string, dirName: string): RepoInfo {
     }
 
     const crateInternalDeps = new Set<string>();
-    recordSectionDeps(manifest, wsDeps, declaredDeps, crateInternalDeps);
+    recordSectionDeps(manifest, wsDeps, declaredDeps, runtimeDeclaredDeps, crateInternalDeps);
 
     const version = resolveInheritedString(pkg.version, wsPkg.version, "?") ?? "?";
     const description = resolveInheritedString(pkg.description, wsPkg.description, "") ?? "";
@@ -433,6 +894,7 @@ function loadRepoInfo(repoDir: string, dirName: string): RepoInfo {
   );
 
   const lockVersions = new Map<string, Set<string>>();
+  const lockDeps = new Map<string, Set<string>>();
   const zeroizeVersions = new Set<string>();
   const lockPath = path.join(repoDir, "Cargo.lock");
   if (isfileSync(lockPath)) {
@@ -441,16 +903,26 @@ function loadRepoInfo(repoDir: string, dirName: string): RepoInfo {
     for (const entry of packages) {
       const entryTable = asTable(entry);
       if (!entryTable) continue;
-      if (entryTable.source === undefined) continue;
       const pkgName = asString(entryTable.name);
       const pkgVersion = asString(entryTable.version);
       if (!pkgName || !pkgVersion) continue;
-      let set = lockVersions.get(pkgName);
-      if (!set) {
-        set = new Set<string>();
-        lockVersions.set(pkgName, set);
+
+      if (Array.isArray(entryTable.dependencies)) {
+        let depSet = lockDeps.get(pkgName);
+        if (!depSet) {
+          depSet = new Set<string>();
+          lockDeps.set(pkgName, depSet);
+        }
+        for (const depItem of entryTable.dependencies) {
+          if (typeof depItem === "string") {
+            const depName = depItem.trim().split(/\s+/)[0];
+            if (depName) depSet.add(depName);
+          }
+        }
       }
-      set.add(pkgVersion);
+
+      if (entryTable.source === undefined) continue;
+      addDepToMap(lockVersions, pkgName, pkgVersion);
       if (pkgName === "zeroize") {
         zeroizeVersions.add(pkgVersion);
       }
@@ -466,20 +938,22 @@ function loadRepoInfo(repoDir: string, dirName: string): RepoInfo {
     crates,
     zeroizeLockVersions: sortSemver(zeroizeVersions),
     lockVersions,
+    lockDeps,
     declaredDeps,
+    runtimeDeclaredDeps,
   };
 }
 
-function loadAllRepos(): RepoInfo[] {
+function loadAllRepos(reposDir: string): RepoInfo[] {
   const repos: RepoInfo[] = [];
-  const entries = [...readdirSync(ROOT)].sort((a, b) =>
+  const entries = [...readdirSync(reposDir)].sort((a, b) =>
     a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
   );
   for (const entry of entries) {
     if (!entry.isDirectory || entry.name.startsWith(".") || entry.name === "tools") {
       continue;
     }
-    const repoDir = path.join(ROOT, entry.name);
+    const repoDir = path.join(reposDir, entry.name);
     if (!isdirSync(path.join(repoDir, ".git"))) {
       continue;
     }
@@ -497,7 +971,126 @@ function formatCodeList(items: string[], empty = "-"): string {
   return items.map((v) => `\`${v}\``).join(", ");
 }
 
-function renderReposMd(repos: RepoInfo[], cratesIo: Map<string, SparsePackageInfo>): string {
+export function collectLinksObservations(
+  repos: RepoInfo[],
+  cratesIo: Map<string, SparsePackageInfo>,
+): LinksObservation[] {
+  const byCrate = new Map<
+    string,
+    {
+      linksValues: Set<string>;
+      repoVersions: Map<string, Set<string>>;
+    }
+  >();
+
+  for (const r of repos) {
+    for (const [pkgName, versions] of r.lockVersions.entries()) {
+      const info = cratesIo.get(pkgName);
+      if (!info || info.linksByVersion.size === 0) continue;
+
+      for (const v of versions) {
+        const l = info.linksByVersion.get(v);
+        if (l) {
+          let rec = byCrate.get(pkgName);
+          if (!rec) {
+            rec = { linksValues: new Set(), repoVersions: new Map() };
+            byCrate.set(pkgName, rec);
+          }
+          rec.linksValues.add(l);
+          addDepToMap(rec.repoVersions, r.dirName, v);
+        }
+      }
+    }
+  }
+
+  const out: LinksObservation[] = [];
+  for (const crate of [...byCrate.keys()].sort()) {
+    const rec = byCrate.get(crate)!;
+    const allInfoLinks = cratesIo.get(crate)?.linksByVersion.values();
+    const allSampleVersions = [...rec.repoVersions.values()].flatMap((s) => [...s]);
+    const representativeLinks = [...rec.linksValues].sort()[0] ?? "";
+    const representativeVersion = sortSemver(allSampleVersions)[0] ?? "0.0.0";
+    const versionSuffixed =
+      rec.linksValues.size > 1 ||
+      isVersionSuffixedLinks(representativeLinks, representativeVersion, allInfoLinks);
+
+    const repoVersions = new Map<string, string[]>();
+    for (const [repo, vers] of [...rec.repoVersions.entries()].sort((a, b) =>
+      a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0,
+    )) {
+      repoVersions.set(repo, sortSemver(vers));
+    }
+
+    out.push({
+      crate,
+      linksValue: [...rec.linksValues].sort().join(", "),
+      versionSuffixed,
+      repoVersions,
+    });
+  }
+
+  return out;
+}
+
+function lockGraphReaches(lockDeps: Map<string, Set<string>>, start: string, target: string): boolean {
+  if (start === target) return true;
+  const visited = new Set<string>([start]);
+  const queue = [start];
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    const deps = lockDeps.get(cur);
+    if (!deps) continue;
+    for (const next of deps) {
+      if (next === target) return true;
+      if (!visited.has(next)) {
+        visited.add(next);
+        queue.push(next);
+      }
+    }
+  }
+  return false;
+}
+
+function declaredSpecsOverlap(specsA: Set<string> | undefined, specsB: Set<string> | undefined): boolean {
+  if (!specsA || !specsB) return false;
+  const reqsA: VersionReq[] = [];
+  const reqsB: VersionReq[] = [];
+  for (const s of specsA) {
+    const req = parseVersionReq(s);
+    if (req) reqsA.push(req);
+  }
+  for (const s of specsB) {
+    const req = parseVersionReq(s);
+    if (req) reqsB.push(req);
+  }
+  if (reqsA.length === 0 || reqsB.length === 0) return false;
+  for (const ra of reqsA) {
+    for (const rb of reqsB) {
+      if (rangesOverlap(ra, rb)) return true;
+    }
+  }
+  return false;
+}
+
+function pairHasOverlappingDeclaration(repoA: RepoInfo, repoB: RepoInfo, targetPkg: string): boolean {
+  if (declaredSpecsOverlap(repoA.declaredDeps.get(targetPkg), repoB.declaredDeps.get(targetPkg))) {
+    return true;
+  }
+  for (const [depName, specsA] of repoA.declaredDeps.entries()) {
+    const specsB = repoB.declaredDeps.get(depName);
+    if (!specsB) continue;
+    if (
+      lockGraphReaches(repoA.lockDeps, depName, targetPkg) &&
+      lockGraphReaches(repoB.lockDeps, depName, targetPkg) &&
+      declaredSpecsOverlap(specsA, specsB)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function renderReposMd(repos: RepoInfo[], cratesIo: Map<string, SparsePackageInfo>): string {
   const lines: string[] = [
     "# Repository and Crate Inventory",
     "",
@@ -576,12 +1169,18 @@ function renderReposMd(repos: RepoInfo[], cratesIo: Map<string, SparsePackageInf
   return `${lines.join("\n").trimEnd()}\n`;
 }
 
-function renderDependenciesMd(repos: RepoInfo[], cratesIo: Map<string, SparsePackageInfo>): string {
+export function renderDependenciesMd(
+  repos: RepoInfo[],
+  cratesIo: Map<string, SparsePackageInfo>,
+  policy: DependencyPolicy,
+): string {
   const zeroizeLatest = cratesIo.get("zeroize")?.latestStable ?? "unknown";
+  const repoMap = new Map(repos.map((r) => [r.dirName, r]));
+
   const lines: string[] = [
     "# Shared Dependencies and Audit Status",
     "",
-    "Generated from workspace manifests and `Cargo.lock` files by [`tools/audit-deps.vts`](tools/audit-deps.vts).",
+    "Generated from workspace manifests, `Cargo.lock` files, and [`DEPENDENCY-POLICY.toml`](DEPENDENCY-POLICY.toml) by [`tools/audit-deps.vts`](tools/audit-deps.vts).",
     "",
     `## \`zeroize\` Status (latest on crates.io: \`${zeroizeLatest}\`)`,
     "",
@@ -599,6 +1198,101 @@ function renderDependenciesMd(repos: RepoInfo[], cratesIo: Map<string, SparsePac
       : "(transitive)";
     const lockStr = formatCodeList(r.zeroizeLockVersions);
     lines.push(`| \`${r.dirName}\` | ${declStr} | ${lockStr} |`);
+  }
+
+  lines.push("");
+  lines.push("## Tracked Bounded Ranges (0.x)");
+  lines.push("");
+  lines.push("| Crate | Policy Range | Latest Stable | Target Repos | Declared In Repos | Cap Status | Reason |");
+  lines.push("| --- | --- | --- | --- | --- | --- | --- |");
+
+  for (const crate of [...policy.ranges.keys()].sort()) {
+    const entry = policy.ranges.get(crate)!;
+    const latest = cratesIo.get(crate)?.latestStable ?? "unknown";
+    const declParts: string[] = [];
+    for (const repoDir of entry.repos) {
+      const r = repoMap.get(repoDir);
+      const specs = r?.runtimeDeclaredDeps.get(crate) ?? r?.declaredDeps.get(crate);
+      declParts.push(`\`${repoDir}\`: ${specs ? [...specs].sort().join(", ") : "(missing)"}`);
+    }
+    const capStatus =
+      latest !== "unknown" && compareSemver(latest, entry.maxExclusive) >= 0
+        ? `LAG (\`${latest}\` >= \`${entry.maxExclusive}\`)`
+        : `OK (< \`${entry.maxExclusive}\`)`;
+    lines.push(
+      `| \`${crate}\` | \`${entry.spec}\` | \`${latest}\` | ${formatCodeList(entry.repos)} | ${mdEscape(declParts.join("; "))} | ${capStatus} | ${mdEscape(entry.reason)} |`,
+    );
+  }
+
+  lines.push("");
+  lines.push("## Native links Crates");
+  lines.push("");
+  lines.push("| Crate | `links` Value | Kind | Locked Versions Across Repos |");
+  lines.push("| --- | --- | --- | --- |");
+
+  const linksObs = collectLinksObservations(repos, cratesIo);
+  for (const obs of linksObs) {
+    const kind = obs.versionSuffixed ? "version-suffixed" : "unversioned";
+    const lockSummary = [...obs.repoVersions.entries()]
+      .map(([repo, vers]) => `\`${repo}\`: ${vers.join(", ")}`)
+      .join("; ");
+    lines.push(
+      `| \`${obs.crate}\` | \`${obs.linksValue}\` | ${kind} | ${mdEscape(lockSummary)} |`,
+    );
+  }
+
+  lines.push("");
+  lines.push("## Security and Soundness Floors");
+  lines.push("");
+  lines.push("| Crate | Min Version | Advisory / Basis | Below-Floor Declarations | Reason |");
+  lines.push("| --- | --- | --- | --- | --- |");
+
+  for (const crate of [...policy.securityFloors.keys()].sort()) {
+    const floor = policy.securityFloors.get(crate)!;
+    const violations: string[] = [];
+    for (const r of repos) {
+      const specs = r.declaredDeps.get(crate);
+      if (!specs) continue;
+      for (const spec of [...specs].sort()) {
+        const req = parseVersionReq(spec);
+        if (!req) continue;
+        if (compareSemver(reqMinVersion(req), floor.minVersion) < 0) {
+          violations.push(`\`${r.dirName}\`: ${spec}`);
+        }
+      }
+    }
+    const violCol = violations.length > 0 ? mdEscape(violations.join("; ")) : "all compliant";
+    lines.push(
+      `| \`${crate}\` | \`${floor.minVersion}\` | ${mdEscape(floor.advisory || "-")} | ${violCol} | ${mdEscape(floor.reason)} |`,
+    );
+  }
+
+  lines.push("");
+  lines.push("## Allowed External Exact Pins (=) and Public-API 0.x Locks");
+  lines.push("");
+  lines.push("### Allowed External Exact Pins (`=`)");
+  lines.push("");
+  lines.push("| Crate | Spec | Repos | Reason |");
+  lines.push("| --- | --- | --- | --- |");
+
+  for (const crate of [...policy.exactPins.keys()].sort()) {
+    const pin = policy.exactPins.get(crate)!;
+    lines.push(
+      `| \`${crate}\` | \`${pin.spec}\` | ${formatCodeList(pin.repos)} | ${mdEscape(pin.reason)} |`,
+    );
+  }
+
+  lines.push("");
+  lines.push("### Public-API `0.x` Locks");
+  lines.push("");
+  lines.push("| Crate | Locked Minor | Repos | Exposed Public Symbols |");
+  lines.push("| --- | --- | --- | --- |");
+
+  for (const crate of [...policy.public0xLocks.keys()].sort()) {
+    const lock = policy.public0xLocks.get(crate)!;
+    lines.push(
+      `| \`${crate}\` | \`${lock.version}\` | ${formatCodeList(lock.repos)} | ${mdEscape(lock.symbols)} |`,
+    );
   }
 
   lines.push("");
@@ -672,13 +1366,15 @@ function renderDependenciesMd(repos: RepoInfo[], cratesIo: Map<string, SparsePac
   return `${lines.join("\n").trimEnd()}\n`;
 }
 
-function runChecks(
+export function runChecks(
   repos: RepoInfo[],
   cratesIo: Map<string, SparsePackageInfo>,
+  policy: DependencyPolicy,
   strict: boolean,
 ): [string[], string[]] {
   const errors: string[] = [];
   const warnings: string[] = [];
+  const repoByDir = new Map(repos.map((r) => [r.dirName, r]));
 
   for (const r of repos) {
     if (r.dirName === "repo-template") continue;
@@ -697,6 +1393,7 @@ function runChecks(
     }
   }
 
+  // Zeroize pin & lag checks
   const zeroizeLatest = cratesIo.get("zeroize")?.latestStable;
   for (const r of repos) {
     const zSpecs = r.declaredDeps.get("zeroize");
@@ -716,6 +1413,188 @@ function runChecks(
     }
   }
 
+  // Bounded range compliance & cap lag checks
+  for (const crate of [...policy.ranges.keys()].sort()) {
+    const entry = policy.ranges.get(crate)!;
+    const latestStable = cratesIo.get(crate)?.latestStable;
+    if (latestStable && compareSemver(latestStable, entry.maxExclusive) >= 0) {
+      warnings.push(
+        `range cap lag: ${crate} cap <${entry.maxExclusive}, crates.io has ${latestStable} — test and widen`,
+      );
+    }
+
+    for (const repoDir of entry.repos) {
+      const r = repoByDir.get(repoDir);
+      if (!r) continue;
+      const specs = r.runtimeDeclaredDeps.get(crate) ?? r.declaredDeps.get(crate);
+      if (!specs || specs.size === 0) {
+        warnings.push(
+          `range compliance: ${repoDir} is listed for ${crate} '${entry.spec}' but does not declare it`,
+        );
+        continue;
+      }
+
+      for (const spec of [...specs].sort()) {
+        if (isNonCheckableSpec(spec)) continue;
+        const req = parseVersionReq(spec);
+        if (!req) continue;
+        const policyReq = parseVersionReq(entry.spec);
+        if (!policyReq) continue;
+
+        if (!rangesOverlap(req, policyReq)) {
+          errors.push(
+            `range compliance: ${repoDir} declares ${crate} '${spec}' which does not overlap tracked range '${entry.spec}'`,
+          );
+          continue;
+        }
+
+        const upperCmp =
+          req.upper && policyReq.upper ? compareSemver(req.upper.version, policyReq.upper.version) : 1;
+        const lowerCmp = compareSemver(reqMinVersion(req), entry.minVersion);
+
+        if (!req.upper || upperCmp > 0 || lowerCmp < 0) {
+          const msg = `range compliance: ${repoDir} declares ${crate} '${spec}' outside tracked bounds '${entry.spec}'`;
+          if (strict) {
+            errors.push(msg);
+          } else {
+            warnings.push(msg);
+          }
+        } else if (upperCmp < 0 || lowerCmp > 0) {
+          const msg = `range compliance: ${repoDir} declares ${crate} '${spec}' (single-minor/narrower than tracked '${entry.spec}')`;
+          if (strict) {
+            errors.push(msg);
+          } else {
+            warnings.push(msg);
+          }
+        }
+      }
+    }
+  }
+
+  // Security & soundness floor checks
+  for (const crate of [...policy.securityFloors.keys()].sort()) {
+    const floor = policy.securityFloors.get(crate)!;
+    for (const r of repos) {
+      const specs = r.declaredDeps.get(crate);
+      if (specs) {
+        for (const spec of [...specs].sort()) {
+          if (isNonCheckableSpec(spec)) continue;
+          const req = parseVersionReq(spec);
+          if (!req) continue;
+          if (compareSemver(reqMinVersion(req), floor.minVersion) < 0) {
+            const msg = `security floor: ${r.dirName} declares ${crate} '${spec}' < required floor ${floor.minVersion} (${floor.advisory}: ${floor.reason})`;
+            if (strict) {
+              errors.push(msg);
+            } else {
+              warnings.push(msg);
+            }
+          }
+        }
+      }
+      const locked = r.lockVersions.get(crate);
+      if (locked) {
+        for (const lv of sortSemver(locked)) {
+          if (compareSemver(lv, floor.minVersion) < 0) {
+            const msg = `locked security floor: ${r.dirName}/Cargo.lock locks ${crate} ${lv} < required floor ${floor.minVersion} (${floor.advisory})`;
+            if (strict) {
+              errors.push(msg);
+            } else {
+              warnings.push(msg);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // External exact `=` pin allowlist checks
+  for (const r of repos) {
+    const entries = [...r.declaredDeps.entries()].sort((a, b) =>
+      a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0,
+    );
+    for (const [depName, specs] of entries) {
+      if (isInternalCrate(depName)) continue;
+      for (const spec of [...specs].sort()) {
+        const clean = spec.replace(" (workspace)", "").trim();
+        if (!isExactPinSpec(clean)) continue;
+        const allow = policy.exactPins.get(depName);
+        const normalizedClean = clean.replace(/^=\s*/, "=");
+        const normalizedAllow = allow?.spec.trim().replace(/^=\s*/, "=");
+        const isAllowed =
+          allow !== undefined &&
+          allow.repos.includes(r.dirName) &&
+          normalizedAllow === normalizedClean;
+        if (!isAllowed) {
+          errors.push(
+            `unauthorized external exact pin: ${r.dirName} declares ${depName} '${clean}' (not allowlisted in DEPENDENCY-POLICY.toml [exact_pins])`,
+          );
+        }
+      }
+    }
+  }
+
+  // Native `links` conflict detection
+  const linksObs = collectLinksObservations(repos, cratesIo);
+  const unversionedByLinks = new Map<string, LinksObservation[]>();
+  for (const obs of linksObs) {
+    if (obs.versionSuffixed) continue;
+    const list = unversionedByLinks.get(obs.linksValue) ?? [];
+    list.push(obs);
+    unversionedByLinks.set(obs.linksValue, list);
+  }
+
+  for (const [linksVal, obsList] of [...unversionedByLinks.entries()].sort((a, b) =>
+    a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0,
+  )) {
+    if (obsList.length > 1) {
+      const summary = obsList
+        .map((o) => {
+          const reposStr = [...o.repoVersions.entries()]
+            .map(([repo, vers]) => `${repo}=${vers.join("/")}`)
+            .join(", ");
+          return `${o.crate} (${reposStr})`;
+        })
+        .join("; ");
+      errors.push(`native links collision (${linksVal}): multiple crates declare same unversioned links: ${summary}`);
+    }
+
+    for (const obs of obsList) {
+      const repoEntries = [...obs.repoVersions.entries()];
+      if (repoEntries.length < 2) continue;
+
+      let hasIncompatible = false;
+      let allOverlapping = true;
+      for (let i = 0; i < repoEntries.length; i++) {
+        for (let j = i + 1; j < repoEntries.length; j++) {
+          const [repoAName, versA] = repoEntries[i]!;
+          const [repoBName, versB] = repoEntries[j]!;
+          const incompat = versA.some((va) => versB.some((vb) => !areVersionsCompat(va, vb)));
+          if (!incompat) continue;
+          hasIncompatible = true;
+          const repoA = repoByDir.get(repoAName);
+          const repoB = repoByDir.get(repoBName);
+          if (!repoA || !repoB || !pairHasOverlappingDeclaration(repoA, repoB, obs.crate)) {
+            allOverlapping = false;
+          }
+        }
+      }
+
+      if (hasIncompatible) {
+        const summary = repoEntries.map(([repo, vers]) => `${repo}=${vers.join("/")}`).join(", ");
+        if (allOverlapping) {
+          warnings.push(
+            `native links lock mismatch (${linksVal}): ${obs.crate} locked at incompatible versions (${summary}) — declared ranges overlap`,
+          );
+        } else {
+          errors.push(
+            `native links conflict (${linksVal}): ${obs.crate} locked at incompatible versions (${summary})`,
+          );
+        }
+      }
+    }
+  }
+
+  // Internal neotales-*/vaelx-* checks
   for (const r of repos) {
     const localCrateNames = new Set(r.crates.map((c) => c.name));
     const entries = [...r.declaredDeps.entries()].sort((a, b) =>
@@ -727,15 +1606,10 @@ function runChecks(
       const latest = cratesIo.get(depName)?.latestAny;
       for (const spec of [...specs].sort()) {
         const clean = spec.replace(" (workspace)", "").trim();
-        if (
-          clean.startsWith("path:") ||
-          clean.startsWith("git:") ||
-          clean === "workspace" ||
-          clean === "unspecified"
-        ) {
+        if (isNonCheckableSpec(clean)) {
           continue;
         }
-        const isExact = clean.startsWith("=");
+        const isExact = isExactPinSpec(clean);
         const normalized = clean.replace(/^[\^=]\s*/, "");
         if (!intraWorkspace && isExact) {
           errors.push(
@@ -749,12 +1623,23 @@ function runChecks(
             warnings.push(msg);
           } else if (isExact) {
             errors.push(msg);
-          } else if (!intraWorkspace && sameMajorMinorPatch(normalized, latest)) {
-            if (compareSemver(normalized, latest) < 0) {
-              warnings.push(msg);
-            }
           } else {
-            errors.push(msg);
+            const req = parseVersionReq(clean);
+            if (!req || !reqMatchesVersion(req, latest)) {
+              errors.push(msg);
+            } else {
+              const latestParsed = parseSemver(latest);
+              const minParsed = parseSemver(reqMinVersion(req));
+              if (
+                latestParsed &&
+                latestParsed.pre.length > 0 &&
+                minParsed &&
+                minParsed.pre.length > 0 &&
+                compareSemver(reqMinVersion(req), latest) < 0
+              ) {
+                warnings.push(msg);
+              }
+            }
           }
         }
       }
@@ -779,6 +1664,7 @@ function runChecks(
     }
   }
 
+  // Yanked crates in Cargo.lock
   for (const r of repos) {
     for (const [pkgName, versions] of r.lockVersions.entries()) {
       const info = cratesIo.get(pkgName);
@@ -791,6 +1677,7 @@ function runChecks(
     }
   }
 
+  // Shared external Cargo.lock drift
   const extLocked = new Map<string, Map<string, string[]>>();
   for (const r of repos) {
     for (const [depName, versions] of r.lockVersions.entries()) {
@@ -829,10 +1716,18 @@ async function main(): Promise<number> {
   const check = process.env.AUDIT_CHECK === "1";
   const strict = process.env.AUDIT_STRICT === "1";
   const offline = process.env.AUDIT_OFFLINE === "1";
+  const reposDir = process.env.AUDIT_REPOS_DIR || ROOT;
 
-  const repos = loadAllRepos();
+  const policy = loadDependencyPolicy(ROOT);
+  const repos = loadAllRepos(reposDir);
 
   const pkgsToQuery = new Set<string>(["zeroize"]);
+  for (const crate of policy.ranges.keys()) {
+    pkgsToQuery.add(crate);
+  }
+  for (const crate of policy.securityFloors.keys()) {
+    pkgsToQuery.add(crate);
+  }
   for (const r of repos) {
     for (const c of r.crates) {
       if (c.publishable) {
@@ -847,21 +1742,20 @@ async function main(): Promise<number> {
     }
   }
 
-  let cratesIo = new Map<string, SparsePackageInfo>();
-  if (!offline) {
-    cratesIo = await fetchAllCratesIo([...pkgsToQuery]);
-  }
+  const cratesIo = offline
+    ? loadOfflineCargoLinks(reposDir, repos)
+    : await fetchAllCratesIo([...pkgsToQuery]);
 
   if (writeDocs) {
     writeTextFileSync(path.join(ROOT, "REPOS.md"), renderReposMd(repos, cratesIo));
-    writeTextFileSync(path.join(ROOT, "DEPENDENCIES.md"), renderDependenciesMd(repos, cratesIo));
+    writeTextFileSync(path.join(ROOT, "DEPENDENCIES.md"), renderDependenciesMd(repos, cratesIo, policy));
     console.log(
       `Updated ${path.join(ROOT, "REPOS.md")} and ${path.join(ROOT, "DEPENDENCIES.md")} (${repos.length} repos).`,
     );
   }
 
   if (check || !writeDocs) {
-    const [errors, warnings] = runChecks(repos, cratesIo, strict);
+    const [errors, warnings] = runChecks(repos, cratesIo, policy, strict);
     for (const w of warnings) {
       console.log(`WARN: ${w}`);
     }
@@ -877,4 +1771,6 @@ async function main(): Promise<number> {
   return 0;
 }
 
-process.exitCode = await main();
+if (import.meta.main) {
+  process.exitCode = await main();
+}
