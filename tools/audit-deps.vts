@@ -5,7 +5,7 @@
 
 import { execSync } from "vael:exec";
 import { fetch } from "vael:fetch";
-import { isdirSync, isfileSync, readdirSync, readTextFileSync, writeTextFileSync } from "vael:fs";
+import { isDirSync, isFileSync, readdirSync, readTextFileSync, writeTextFileSync } from "vael:fs";
 import { posix as path } from "vael:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
@@ -490,7 +490,7 @@ export function parseDependencyPolicy(tomlText: string): DependencyPolicy {
 
 export function loadDependencyPolicy(rootDir = ROOT): DependencyPolicy {
   const policyPath = path.join(rootDir, "DEPENDENCY-POLICY.toml");
-  if (!isfileSync(policyPath)) {
+  if (!isFileSync(policyPath)) {
     return {
       ranges: new Map(),
       securityFloors: new Map(),
@@ -592,7 +592,7 @@ function loadOfflineCargoLinks(reposDir: string, repos: RepoInfo[]): Map<string,
     const repoDir = path.join(reposDir, r.dirName);
     const manifestPath = path.join(repoDir, "Cargo.toml");
     const lockPath = path.join(repoDir, "Cargo.lock");
-    if (!isfileSync(manifestPath) || !isfileSync(lockPath)) continue;
+    if (!isFileSync(manifestPath) || !isFileSync(lockPath)) continue;
     try {
       const output = execSync(
         ["cargo", "metadata", "--manifest-path", manifestPath, "--format-version", "1", "--locked", "--offline"],
@@ -839,7 +839,7 @@ function loadRepoInfo(repoDir: string, dirName: string): RepoInfo {
   let wsDeps: TomlTable = {};
 
   const rootManifestPath = path.join(repoDir, "Cargo.toml");
-  if (isfileSync(rootManifestPath)) {
+  if (isFileSync(rootManifestPath)) {
     const rootToml = parseToml(readTextFileSync(rootManifestPath));
     const ws = asTable(rootToml.workspace);
     wsPkg = asTable(ws?.package) ?? {};
@@ -897,7 +897,7 @@ function loadRepoInfo(repoDir: string, dirName: string): RepoInfo {
   const lockDeps = new Map<string, Set<string>>();
   const zeroizeVersions = new Set<string>();
   const lockPath = path.join(repoDir, "Cargo.lock");
-  if (isfileSync(lockPath)) {
+  if (isFileSync(lockPath)) {
     const lockToml = parseToml(readTextFileSync(lockPath));
     const packages = Array.isArray(lockToml.package) ? lockToml.package : [];
     for (const entry of packages) {
@@ -954,7 +954,7 @@ function loadAllRepos(reposDir: string): RepoInfo[] {
       continue;
     }
     const repoDir = path.join(reposDir, entry.name);
-    if (!isdirSync(path.join(repoDir, ".git"))) {
+    if (!isDirSync(path.join(repoDir, ".git"))) {
       continue;
     }
     repos.push(loadRepoInfo(repoDir, entry.name));

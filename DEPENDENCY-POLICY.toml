@@ -13,7 +13,7 @@ spec = ">=0.22, <0.24"
 min_version = "0.22.0"
 max_exclusive = "0.24.0"
 reason = "Private implementation Engine API identical across 0.22 and 0.23; avoids cross-repo duplicate compilation"
-repos = ["db", "vaults"]
+repos = ["db", "notification-sinks", "vaults"]
 
 [ranges.tower]
 spec = ">=0.4, <0.6"
@@ -27,7 +27,7 @@ spec = ">=0.3, <0.5"
 min_version = "0.3.0"
 max_exclusive = "0.5.0"
 reason = "getrandom::fill is identical across 0.3 and 0.4"
-repos = ["db", "vaults"]
+repos = ["db", "notification-sinks", "vaults"]
 
 [ranges.metrics]
 spec = ">=0.23.1, <0.25"

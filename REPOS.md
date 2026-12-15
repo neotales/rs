@@ -17,7 +17,7 @@ Generated from local repository checkouts by [`tools/audit-deps.vts`](tools/audi
 | `gotmpl/` | [rs-gotmpl](https://github.com/neotales/rs-gotmpl) | 3 | `0.1.0` | `0.1.0` | - | Multi-crate workspace containing `neotales-gotmpl`, `neotales-gotmpl-sprig`, `neotales-sprig`. |
 | `keepass/` | [rs-keepass](https://github.com/neotales/rs-keepass) | 2 | `0.1.0` | `0.1.0` | `1.9.2` | Multi-crate workspace containing `neotales-keepass`, `neotales-keepass-platform`. |
 | `laravel/` | [rs-laravel](https://github.com/neotales/rs-laravel) | 0 | - | unpublished | - | - |
-| `notification-sinks/` | [rs-notification-sinks](https://github.com/neotales/rs-notification-sinks) | 1 | `0.0.0-alpha.2` | `0.0.0-alpha.2` | `1.9.2` | Multi-sink notification and alerting router for Rust (Webhook, Slack, Discord, Teams, Gotify, ntfy, SMS, Email) |
+| `notification-sinks/` | [rs-notification-sinks](https://github.com/neotales/rs-notification-sinks) | 1 | `0.1.0` | `0.1.0` | `1.9.2` | Multi-sink notification and alerting router for Rust (Webhook, Slack, Discord, Teams, Gotify, ntfy, SMS, Email) |
 | `ospm/` | [rs-ospm](https://github.com/neotales/rs-ospm) | 9 | `0.0.0`, `0.1.0` | `0.1.0` | `1.9.2` | Multi-crate workspace containing `neotales-ospm-archives`, `neotales-ospm-core`, `neotales-ospm-e2e`, `neotales-ospm-lang-tools`, and 5 more. |
 | `repo-template/` | [rs-repo-template](https://github.com/neotales/rs-repo-template) | 0 | template | n/a | n/a | CI, supply-chain policy, and workflow template copied into neotales Rust repositories. |
 | `retry/` | [rs-retry](https://github.com/neotales/rs-retry) | 3 | `0.1.0` | `0.1.0` | - | Multi-crate workspace containing `neotales-resilience`, `neotales-resilience-http`, `neotales-retry`. |
@@ -129,11 +129,11 @@ Generated from local repository checkouts by [`tools/audit-deps.vts`](tools/audi
 | `neotales-keepass` | `keepass` | `0.1.0` | [`0.1.0`](https://crates.io/crates/neotales-keepass) | [docs.rs](https://docs.rs/neotales-keepass) | Headless, bounded KeePass KDBX document and wire codec | - |
 | `neotales-keepass-platform` | `keepass-platform` | `0.1.0` | [`0.1.0`](https://crates.io/crates/neotales-keepass-platform) | [docs.rs](https://docs.rs/neotales-keepass-platform) | Optional platform-specific memory protection adapters for neotales-keepass | `neotales-keepass` |
 
-### [rs-notification-sinks](https://github.com/neotales/rs-notification-sinks) (`notification-sinks/`, branch `dev`, `6b1aff3`)
+### [rs-notification-sinks](https://github.com/neotales/rs-notification-sinks) (`notification-sinks/`, branch `dev`, `cf8c5b7`)
 
 | Crate | Path | Local Version | crates.io | docs.rs | Description | Internal `neotales-*` / `vaelx-*` Deps |
 | --- | --- | --- | --- | --- | --- | --- |
-| `neotales-notification-sinks` | `.` | `0.0.0-alpha.2` | [`0.0.0-alpha.2`](https://crates.io/crates/neotales-notification-sinks) | [docs.rs](https://docs.rs/neotales-notification-sinks) | Multi-sink notification and alerting router for Rust (Webhook, Slack, Discord, Teams, Gotify, ntfy, SMS, Email) | `neotales-resilience-http`, `neotales-retry` |
+| `neotales-notification-sinks` | `.` | `0.1.0` | [`0.1.0`](https://crates.io/crates/neotales-notification-sinks) | [docs.rs](https://docs.rs/neotales-notification-sinks) | Multi-sink notification and alerting router for Rust (Webhook, Slack, Discord, Teams, Gotify, ntfy, SMS, Email) | `neotales-resilience-http`, `neotales-retry` |
 
 ### [rs-ospm](https://github.com/neotales/rs-ospm) (`ospm/`, branch `dev`, `c50916e`)
 
