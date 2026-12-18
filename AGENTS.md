@@ -58,8 +58,9 @@ These rules extend, and do not replace, a repo's existing gates. No tool below i
 installed: adopt it only where the repo already uses it or the task justifies it, pin the
 version when CI uses it, and never make a fresh checkout fail for want of an optional tool.
 
-- **Local linker pilot (ordinary local builds only):** `mr-boxington` 2.2.0 with `rust-lld`, or a
-  verified pinned `mold`/`wild`. Use only one `rustc` wrapper at a time. Keep an isolated
+- **Local linker pilot (ordinary local dev builds only, where supported):** prefer
+  `mr-boxington` 2.2.0 (`mbx`) with a verified pinned `mold`. `rust-lld` or a verified pinned
+  `wild` are explicit alternatives only. Use only one `rustc` wrapper at a time. Keep an isolated
   `CARGO_TARGET_DIR` per worktree, run `mbx explain --last` before any global activation, and do
   not enable global garbage collection or adoption. Never share `target/` outputs — including
   `build.rs` outputs — between workspaces or trust levels, least of all secret-bearing ones.
