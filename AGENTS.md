@@ -43,6 +43,36 @@ already shipped that URL. New crate READMEs still use that URL until it is delib
 The toolchain and the minimum supported version are Rust 1.100. Pin the toolchain file to
 `1.100.0`. Set `rust-version = "1.100"` in `Cargo.toml`. Do not float CI to stable.
 
+## Canonical standards
+
+Public canonical standards live in [`neotales/docs`](https://github.com/neotales/docs/blob/dev/standards/README.md):
+[CI/CD](https://github.com/neotales/docs/blob/dev/standards/ci-cd.md),
+[Git](https://github.com/neotales/docs/blob/dev/standards/git.md), and
+[repository layout](https://github.com/neotales/docs/blob/dev/standards/repo-layout.md)
+are authoritative for Rust repos here. Link to them rather than copying them; a crate repo's
+`AGENTS.md` may add stricter local rules but must not contradict them.
+
+## Local builds, caching, and optional Rust tooling
+
+These rules extend, and do not replace, a repo's existing gates. No tool below is assumed
+installed: adopt it only where the repo already uses it or the task justifies it, pin the
+version when CI uses it, and never make a fresh checkout fail for want of an optional tool.
+
+- **Local linker pilot (ordinary local builds only):** `mr-boxington` 2.2.0 with `rust-lld`, or a
+  verified pinned `mold`/`wild`. Use only one `rustc` wrapper at a time. Keep an isolated
+  `CARGO_TARGET_DIR` per worktree, run `mbx explain --last` before any global activation, and do
+  not enable global garbage collection or adoption. Never share `target/` outputs — including
+  `build.rs` outputs — between workspaces or trust levels, least of all secret-bearing ones.
+  Experimental linkers/backends are never used in CI or releases.
+- **Caching:** Never cache privileged, OIDC, release, or publish jobs. Untrusted PRs are
+  restore-only; only protected branches may write the cache (see the CI/CD standard above).
+- **Testing and audit tools, where applicable:** `cargo nextest` for the main test run, plus
+  `cargo test --locked` for doctests, custom/`harness = false` harnesses, and fallbacks.
+  `cargo hack` for the supported feature combinations a crate declares, `cargo semver-checks`
+  against the published baseline before a release where applicable, and `cargo machete` for
+  unused dependencies. Reach for `cargo llvm-cov` for coverage, `cargo hakari`/`cargo vet` only
+  where justified, and `cargo bloat`/`cargo llvm-lines` only to investigate size.
+
 ## Authors
 
 Every crate sets `authors = ["x0craft"]`. Not `Neotales`, and not a URL inside angle brackets.
